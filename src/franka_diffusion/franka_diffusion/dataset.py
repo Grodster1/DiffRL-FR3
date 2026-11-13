@@ -29,20 +29,30 @@ class DemonstrationDataset(torch.utils.data.Dataset):
         self.n_action_steps = n_action_steps
         
         self.episodes = []
+        self.label_valid = []
         for path in self.file_paths:
             with np.load(path) as data:
                 obs = data["obs"][:-1]      #The final obs has no action connected with it
                 action = data["action"]
+                # Corrective demos flag actions aimed at the deliberately wrong spot;
+                # older demos have no mask - every action is a valid label
+                valid = (data["label_valid"].astype(bool) if "label_valid" in data.files
+                         else np.ones(len(action), dtype=bool))
             assert len(obs) == len(action), f"{path}: obs/action length mismatch"
+            assert len(valid) == len(action), f"{path}: label_valid/action length mismatch"
             self.episodes.append((obs, action))
+            self.label_valid.append(valid)
         
         self.indices = []
         for ep_idx, (_, action) in enumerate(self.episodes):
             T = len(action)
             first = -(n_obs_steps - 1)
             last = T - (n_obs_steps - 1) - n_action_steps
+            valid = self.label_valid[ep_idx]
             for s in range(first, last + 1):
-                self.indices.append((ep_idx, s))
+                t_clipped = np.clip(np.arange(s + n_obs_steps - 1, s + horizon), 0, T - 1)
+                if valid[t_clipped].all():
+                    self.indices.append((ep_idx, s))
         
         
     def __len__(self):
