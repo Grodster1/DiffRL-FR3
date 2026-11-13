@@ -40,37 +40,6 @@ docker compose logs -f sim               # logi serwisu w tle
 docker exec -it franka_sim bash
 source /ws/install/setup.bash            # tylko po pierwszym buildzie / dodaniu nowego pakietu
 ```
-
-**Pojedyncza komenda z hosta** - `docker exec franka_sim <cmd>` omija `.bashrc`. Zawsze dodawaj `bash -c` z sourcowaniem:
-```bash
-docker exec franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /opt/franka_ws/install/setup.bash && source /ws/install/setup.bash; <KOMENDA>"
-```
-
-Alias na hoście (`~/.bashrc`) - `-l -i` daje powłokę logowania i interaktywną, więc `.bashrc`
-kontenera wykonuje się sam:
-```bash
-alias fx='docker exec -it franka_sim bash -lic'
-
-fx 'ros2 control list_controllers'
-fx 'python3 -c "import pinocchio; print(pinocchio.__version__)"'
-fx 'cd /ws && colcon build --packages-select franka_task franka_rl franka_diffusion'
-```
-
-| Source | Co odblokowuje |
-|---|---|
-| `/opt/ros/jazzy/setup.bash` | `ros2`, `colcon`, `rclpy`, `pinocchio`, `xacro`, mosty `ros_gz` |
-| `/opt/franka_ws/install/setup.bash` | `franka_description`, `franka_msgs` (bazowy xacro FR3) |
-| `/ws/install/setup.bash` | `franka_sim`, `franka_task`, `franka_rl`, `franka_diffusion` - `ros2 launch`, `ros2 run`, `$(find franka_sim)` |
-
-> `GZ_SIM_RESOURCE_PATH` jest `ENV` w Dockerfile - meshe działają bez sourcowania czegokolwiek.
-
-Fallback, gdyby `.bashrc` nie zadziałał:
-```bash
-source /opt/ros/jazzy/setup.bash
-source /opt/franka_ws/install/setup.bash
-[ -f /ws/install/setup.bash ] && source /ws/install/setup.bash
-```
-
 ---
 
 ## GUI (przez XWayland)
@@ -82,7 +51,7 @@ xhost +local:docker
 # Test że X11 z kontenera przechodzi
 docker exec -it franka_sim bash -c "apt-get install -y x11-apps && xeyes"
 
-# RViz - Fixed Frame = 'base', RobotModel → Description Topic = /robot_description
+# RViz - Fixed Frame = 'base', RobotModel -> Description Topic = /robot_description
 docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; rviz2"
 
 # Gazebo GUI
@@ -109,13 +78,6 @@ rm -rf build/<pakiet> install/<pakiet>
 
 colcon list                                 # lista pakietów
 ```
-
-> Po edycji `config/`, `launch/`, `urdf/`, `worlds/`, `models/` → **rebuild** (instalują się do
-> `share/`). Nowy katalog → dopisz do `install(DIRECTORY ...)` w `CMakeLists.txt`.
-
-> Nie używaj `--symlink-install` dla `ament_python` - nie działa (cicha degradacja do kopii).
-> Testy `franka_task`, `franka_rl` i `franka_diffusion` i tak lecą z `src/` dzięki `conftest.py`.
-
 ---
 
 ## Uruchomienie symulacji (główny flow)
@@ -161,7 +123,7 @@ docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /
 # YAML
 python3 -c "import yaml; yaml.safe_load(open('src/franka_sim/config/controllers.yaml')); print('YAML OK')"
 
-# xacro → URDF
+# xacro -> URDF
 ros2 run xacro xacro src/franka_sim/urdf/fr3_gazebo.urdf.xacro > /tmp/test.urdf && echo OK
 grep -A4 'joint name="fr3_joint1"' /tmp/test.urdf
 ```
@@ -340,11 +302,16 @@ docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /
 docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; cd /ws && ros2 run franka_task collect_demos --level L3 --perturbation displace --seed 0 --episodes 20 --max-attempts 40"
 docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; cd /ws && ros2 run franka_task collect_demos --level L3 --perturbation goal_switch --seed 0 --episodes 20 --max-attempts 40"
 
+# demo korygujące (DP): 
+docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; cd /ws && ros2 run franka_task collect_demos --level L2 --seed 200 --episodes 150 --max-attempts 300 --place-error-rate 0.5 --save"
+
+docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; cd /ws && ros2 run franka_task collect_demos --level L2 --seed 200 --episodes 1 --place-error-rate 1.0 --verbose"
+
 # bez rebuildu, prosto ze źródeł
 docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash; cd /ws && PYTHONPATH=/ws/src/franka_task:\$PYTHONPATH python3 -m franka_task.collect_demos --level L1 --episodes 1 --verbose"
 
 # wyniki: data/demos/demo_<level>[_<perturbation>]_seed<N>_<data>/
-#   ep_XXXX.npz (obs T+1, action T, reward T, goal_pos) + meta.json + episodes.jsonl + summary.json
+# ep_XXXX.npz (obs T+1, action T, reward T, goal_pos) + meta.json + episodes.jsonl + summary.json
 docker exec franka_sim bash -c "cd /ws && python3 -c \"
 import json; s=json.load(open('data/demos/<run>/summary.json'))
 print(s['success_rate'], s['expert_failure_rate'], s['failure_phases'], s.get('perturbed_rate'), s.get('replan_rate'))\""
@@ -417,19 +384,6 @@ ros2 service list
 ```
 ---
 
-## tmux (multi-terminal w jednym exec)
-
-> **Nie ma go w obrazie** - najpierw `docker exec franka_sim apt-get update && apt-get install -y tmux`
-> (znika przy przebudowie obrazu). Do samego treningu w tle wystarczy `exec -d` wyzej.
-
-```bash
-tmux
-# Ctrl+b "  → podział poziomy   |   Ctrl+b %  → pionowy
-# Ctrl+b o  → przełączanie      |   Ctrl+b d  → detach
-tmux attach
-```
-
----
 
 ## Git
 
@@ -451,7 +405,7 @@ sudo chown -R $USER:$USER src/franka_sim/        # gdy edytor rzuca EACCES (plik
 |---|---|
 | Gazebo: brak meshy FR3 | `echo $GZ_SIM_RESOURCE_PATH` (jest jako ENV; fallback: export) |
 | `command not found: ros2` w exec | `.bashrc` sourcuje ROS; fallback: ręczne `source` |
-| `ros2 launch ... not found in share` | Katalog nie w `install(DIRECTORY)` w CMakeLists → dopisz + rebuild |
+| `ros2 launch ... not found in share` | Katalog nie w `install(DIRECTORY)` w CMakeLists -> dopisz + rebuild |
 | controller_manager crash "value before ros__parameters" | YAML: taby zamiast spacji, albo złe wcięcia. Waliduj `yaml.safe_load` |
 | launch: "too many values to unpack" | `launch_arguments={...}.items()` - brakuje `.items()` |
 | Gazebo crash przy starcie kontrolerów | Rozjazd URDF↔YAML (interface not available) albo błąd w controllers.yaml |
@@ -460,11 +414,11 @@ sudo chown -R $USER:$USER src/franka_sim/        # gdy edytor rzuca EACCES (plik
 | Robot przewraca się / odjeżdża przy kontakcie | Brak `<link name="world"/>` + fixed jointa `world_to_base`. Sprawdź `gz model -m fr3 -p` |
 | torch: SSLV3_ALERT_HANDSHAKE_FAILURE | Instaluj z PyPI, nie z download.pytorch.org |
 | GUI nie wyskakuje | `xhost +local:docker` na hoście (nie przeżywa restartu) |
-| RViz: "frame [map] does not exist" | Fixed Frame → `base`; RobotModel Description Topic → `/robot_description` |
-| Robot niewidoczny w RViz | RobotModel → Description Topic = `/robot_description` |
+| RViz: "frame [map] does not exist" | Fixed Frame -> `base`; RobotModel Description Topic -> `/robot_description` |
+| Robot niewidoczny w RViz | RobotModel -> Description Topic = `/robot_description` |
 | `/clock` nie dochodzi do ROS | ros_gz_bridge dla `/clock` w launchu; sim z `-r` |
 | `parameter_bridge` loguje „Creating ROS->GZ service bridge" co sekundę | Most serwisu podany przez `parameters={'config_file':...}` - przełóż na `arguments=['<svc>@<ros_srv>@<gz_req>@<gz_rep>']` (wyciek ~390 MB/h) |
-| Symulacja liczy w tempie zegarka (~10 FPS) | `<real_time_factor>` w `fr3_world.sdf` → `0` (bez dławika, ~32 FPS); patrz uwaga o zmiennym `dt` w thesis-project-context.md |
+| Symulacja liczy w tempie zegarka (~10 FPS) | `<real_time_factor>` w `fr3_world.sdf` -> `0` (bez dławika, ~32 FPS); patrz uwaga o zmiennym `dt` w thesis-project-context.md |
 | Trening nie widzi GPU | `torch.cuda.is_available()`; `nvidia-smi` na hoście |
 | colcon sypie się po refaktorze | `rm -rf build install log` i rebuild |
 | pytest nie widzi zmian w `src/` | Skasowany `src/<pakiet>/conftest.py` - przywróć z gita |

@@ -454,6 +454,35 @@ Polityka (ΔEE @ 10-20 Hz)
   trajektorii (przesunięcie rozkładu przy rolloucie). Jeśli rollouty DP na L1 będą się rozjeżdżać:
   wstrzykiwanie szumu do akcji **wykonywanych** przy zapisie **czystej** akcji eksperta
   (Laskey i in. 2017). Na zapas nie dodawane.
+- **DP L2 - pierwsza ewaluacja słaba, diagnoza (03.11.2026).** `dp_L2_seed0_20261103_0906`
+  (2000 epok na `demo_L2_seed0_20261008_1040`), seed scen 1000, 50 epizodów: `latest.pt`
+  **23/50** (CI 0.33-0.60), chwyt 98%, drop 0. Porażki mają jeden wzór: kostka ląduje na stole
+  4-8 cm od celu (`SUCCESS_XY_TOL` = 5 cm), DP jej nie puszcza, podnosi i odkłada obok.
+  Dwie przyczyny:
+  1. **Przeuczenie.** Val loss ma minimum ~epoki 1000 (0.0042) i rośnie do 0.0068 przy 2000,
+     train spada dalej (na L1 val = train, bo scena stała). `checkpoints/epoch_1000.pt`:
+     **38/50** (CI 0.63-0.86) - przedziały rozłączne. Epokę wskazał val loss, nie rollouty na
+     seedzie 1000; checkpointów **nie** wybierać po wyniku na seedzie testowym (wynik zawyżony).
+  2. **Brak stanów korygujących w danych.** Ekspert puszcza kostkę dopiero przy błędzie < 1 cm
+     (`PLACE` jedzie wprost w `goal - cube`): błąd XY w chwili puszczenia mediana 0.4 mm, max
+     4.6 mm; stanów „kostka w chwytaku przy blacie, > 2 cm od celu" jest **0/121**. DP nauczył się,
+     że sygnałem do puszczenia jest `cube_to_goal ≈ 0`; postawienie obok to stan spoza rozkładu.
+- **Demonstracje korygujące (04.11.2026) - odpowiedź na pkt 2.** Zwykły szum na akcjach
+  (DART, Laskey 2017) tu nie wystarcza: ekspert P przy 20 Hz kasuje 1 cm szumu w następnym
+  kroku, więc stan „5 cm obok, przy blacie" i tak nie powstaje; poza tym DP uczy się ciągów
+  16 akcji, a zaszumione wykonanie + czyste etykiety rozbija ich spójność. Zamiast tego **celowy
+  błąd**: w części epizodów (`--place-error-rate`) `PLACE` stawia kostkę na `goal + offset`
+  (promień 3-6 cm, kierunek losowy, osobny strumień RNG `PLACE_ERROR_RNG_STREAM` - sceny bez
+  zmian), potem poprawka `LIFT_OFF` (pionowo o `CORRECTION_LIFT` 3 cm - przesuwanie kostki
+  dotykającej stołu ciągnęłoby ją po blacie) → `SHIFT` → `LOWER` → `RELEASE`. Akcje celujące w
+  zły punkt mają `label_valid = False` w `ep_XXXX.npz`; `DemonstrationDataset` odrzuca okna, w
+  których taka akcja jest **od bieżącego kroku w przód**. Akcje z przeszłości w oknie mogą być
+  zamaskowane - zostały naprawdę wykonane, a ich odrzucenie wycinałoby pierwszy krok poprawki.
+  Stare zbiory bez maski = wszystko ważne. Limit epizodu przy zbieraniu rośnie o
+  `CORRECTION_BUDGET` (30), żeby asercja budżetów faz dalej działała. Próba na L2, 20/20 z
+  błędem: sukces 1.000, poprawka średnio 10.2 kroku, najdłuższy epizod 142 (< 200 z ewaluacji),
+  90% akcji ważnych. Dla porównania metod to zmiana **tylko zbioru DP** - ekspert, `step()`,
+  przestrzeń akcji i tolerancje bez zmian; w pracy jako augmentacja + ablacja czyste vs korygujące.
 - **Pakiet `franka_diffusion` (08.10.2026):** osobny pakiet `ament_python`, nie podkatalog
   `franka_rl`. Trening (dataset, model, DDPM) bez ROS - czyta tylko `data/demos/`. Jedynie
   `eval.py` importuje środowisko (rollout), więc zależność idzie w jedną stronę - od 29.10.2026
