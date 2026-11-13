@@ -127,3 +127,75 @@ def test_directory_without_episodes_raises(tmp_path):
 def test_real_L1_demos_give_the_expected_window_count():
     # summary.json: 10448 steps in 100 episodes -> 10448 - 100 * (N_ACT - 1)
     assert len(_dataset(DEMOS / "demo_L1_seed0_20261008_1035")) == 9748
+
+
+# --- label mask (corrective demonstrations) ---------------------------------------------
+
+def _write_masked_episode(path, T, invalid):
+    """ _write_episode plus a label_valid mask, False on the steps in `invalid`. """
+    _write_episode(path, T)
+    with np.load(path) as data:
+        arrays = dict(data)
+    mask = np.ones(T, dtype=bool)
+    mask[list(invalid)] = False
+    np.savez_compressed(path, label_valid=mask, **arrays)
+
+
+def _action_steps(sample):
+    """ Episode steps behind the actions of a window: action[t, 0] = (t + 1) / 100. """
+    return np.rint(sample["action"][:, 0].numpy() * 100).astype(int) - 1
+
+
+def test_demos_without_a_mask_keep_every_window(demo_dir):
+    # 20 + 25 steps, see test_window_count_is_T_minus_action_steps_plus_one
+    assert len(_dataset(demo_dir)) == (20 - N_ACT + 1) + (25 - N_ACT + 1)
+
+
+def test_an_all_valid_mask_changes_nothing(tmp_path):
+    _write_masked_episode(tmp_path / "ep_0000.npz", T=40, invalid=[])
+    assert len(_dataset(tmp_path)) == 40 - N_ACT + 1
+
+
+def test_no_window_predicts_a_masked_action(tmp_path):
+    """ From the current step on (index N_OBS - 1 of the action window) no action may be
+        a masked one - those are the actions the policy learns to execute. """
+    invalid = range(20, 26)
+    _write_masked_episode(tmp_path / "ep_0000.npz", T=60, invalid=invalid)
+    ds = _dataset(tmp_path)
+
+    for i in range(len(ds)):
+        steps = _action_steps(ds[i])[N_OBS - 1:]
+        valid_steps = steps[steps >= 0]          # zeroed tail padding reads back as -1
+        assert not set(valid_steps) & set(invalid)
+
+
+def test_first_correction_step_is_kept(tmp_path):
+    """ The state right after the cube was put down off target (the first step after the
+        masked block) must be a training sample, even though its past action is masked. """
+    _write_masked_episode(tmp_path / "ep_0000.npz", T=60, invalid=range(20, 26))
+    ds = _dataset(tmp_path)
+
+    current_steps = {_now(ds[i]) for i in range(len(ds))}
+    assert 26 in current_steps
+    assert not current_steps & set(range(20, 26))
+
+
+def test_masked_window_count(tmp_path):
+    # window start s predicts actions s + N_OBS - 1 .. s + HORIZON - 1 (clipped);
+    # starts whose predicted part touches steps 20..25 are dropped
+    T, lo, hi = 60, 20, 25
+    _write_masked_episode(tmp_path / "ep_0000.npz", T=T, invalid=range(lo, hi + 1))
+    all_starts = range(-(N_OBS - 1), T - (N_OBS - 1) - N_ACT + 1)
+    expected = sum(1 for s in all_starts
+                   if not (s + HORIZON - 1 >= lo and s + N_OBS - 1 <= hi))
+    assert len(_dataset(tmp_path)) == expected
+
+
+def test_mask_of_the_wrong_length_raises(tmp_path):
+    path = tmp_path / "ep_0000.npz"
+    _write_episode(path, T=20)
+    with np.load(path) as data:
+        arrays = dict(data)
+    np.savez_compressed(path, label_valid=np.ones(19, dtype=bool), **arrays)
+    with pytest.raises(AssertionError):
+        _dataset(tmp_path)
