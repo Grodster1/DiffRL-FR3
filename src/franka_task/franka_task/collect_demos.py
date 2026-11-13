@@ -8,11 +8,40 @@ from pathlib import Path
 import numpy as np
 
 import franka_task.config as cfg
-from franka_task.expert import PHASE_BUDGET, ScriptedExpert
+from franka_task.expert import (CORRECTION_BUDGET, POS_TOL, ScriptedExpert, sample_place_offset,
+                                worst_case_steps)
 from franka_task.gym_env import FrankaPickPlaceEnv, level_tag
 
+CUBE_HALF = 0.025   # [W] cube side 0.05
 
-def parse_args():
+
+def check_place_error(rate, radius_range):
+    """ The wrong spot must still be on the goal table (cube fully on it) and far
+        enough from the goal for the correction to start. """
+    lo, hi = radius_range
+    if not 0.0 <= rate <= 1.0:
+        raise ValueError(f"--place-error-rate must be in [0, 1], got {rate}")
+    if not POS_TOL < lo <= hi:
+        raise ValueError(f"--place-error-range needs {POS_TOL} < min <= max, got {lo} {hi}")
+    if hi + CUBE_HALF >= cfg.GOAL_TABLE_BOUND:
+        raise ValueError(f"--place-error-range max {hi} puts the cube off the goal table "
+                         f"(needs < {cfg.GOAL_TABLE_BOUND - CUBE_HALF:.3f})")
+
+
+def place_error_rng(seed, attempt):
+    """ One stream per attempt: the offset of an episode does not depend on how many
+        episodes ran before it, and scenes stay the same as without place errors. """
+    return np.random.default_rng([seed, attempt, cfg.PLACE_ERROR_RNG_STREAM])
+
+
+def episode_limit(perturbation, place_error):
+    """ Env step limit for collection. A corrective episode gets the correction budget
+        on top, so a stuck correction still names its phase instead of being truncated. """
+    limit = FrankaPickPlaceEnv._default_max_episode_steps(perturbation)
+    return limit + CORRECTION_BUDGET if place_error else limit
+
+
+def parse_args(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--level', type=str, default='L1', choices=['L1', 'L2', 'L3'],
                         help="Difficulty level (default: 'L1')")
@@ -30,9 +59,19 @@ def parse_args():
                         help="Write successful episodes to disk (default: off)")
     parser.add_argument('--verbose', action='store_true',
                         help="Per-step phase trace (default: off)")
+    parser.add_argument('--place-error-rate', type=float, default=0.0,
+                        help="Fraction of episodes in which the expert first puts the cube down "
+                             "off target and then corrects it (default: 0.0)")
+    parser.add_argument('--place-error-range', type=float, nargs=2, default=[0.03, 0.06],
+                        metavar=('MIN', 'MAX'),
+                        help="Radius [m] of the deliberate placement error (default: 0.03 0.06)")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     FrankaPickPlaceEnv._check_perturbation(args.level, args.perturbation)
+    try:
+        check_place_error(args.place_error_rate, args.place_error_range)
+    except ValueError as e:
+        parser.error(str(e))
 
     return args
 
@@ -46,29 +85,37 @@ def run_episode(env:FrankaPickPlaceEnv, expert:ScriptedExpert, seed, verbose=Fal
     total_reward = 0.0
     terminated = truncated = False
 
+    valid_buf = [] # T - False where the action aims at the deliberately wrong spot
+
     while not (terminated or truncated):
+        phase = expert.phase
         action = expert.act(env.obs_dict)
         obs, reward, terminated, truncated, info = env.step(action)
-        
+
         act_buf.append(action)
+        valid_buf.append(expert.label_valid)
         rew_buf.append(reward)
         obs_buf.append(obs)
         total_reward += float(reward)
         if verbose:
             d = np.linalg.norm(env.obs_dict["ee_to_cube"])
-            print(f"  {len(act_buf):3d} {expert.phase:<9} "
+            mark = " " if expert.label_valid else "*"
+            print(f"  {len(act_buf):3d}{mark}{phase:<15} "
                   f"|ee-cube|={d:.3f} grip={env.obs_dict['gripper']:.3f} "
                   f"a=[{action[0]:+.2f} {action[1]:+.2f} {action[2]:+.2f} {action[3]:+.1f}]")
-        
+
         if expert.failed:
             break
-        
+
+    label_valid = np.asarray(valid_buf, dtype=bool)
     traj = {
         "obs": np.asarray(obs_buf, dtype=np.float32),
         "action": np.asarray(act_buf, dtype=np.float32),
         "reward": np.asarray(rew_buf, dtype=np.float32),
-        "goal_pos": np.asarray(env.goal_pos, dtype=np.float32)
+        "goal_pos": np.asarray(env.goal_pos, dtype=np.float32),
+        "label_valid": label_valid,
     }
+    offset = expert.place_offset
         
     record = {
         "return": total_reward,
@@ -86,10 +133,37 @@ def run_episode(env:FrankaPickPlaceEnv, expert:ScriptedExpert, seed, verbose=Fal
         "expert_replans": expert.replans,
         "perturbed": bool(info["perturbed"]),
         "perturb_step": info["perturb_step"],
+        "place_offset": None if offset is None else [float(v) for v in offset[:2]],
+        "corrected": bool(expert.correcting),
+        "correction_steps": int(expert.correction_steps),
+        "label_valid_frac": float(label_valid.mean()) if label_valid.size else 1.0,
     }
-        
+
     return record, traj
-    
+
+
+def _rate(records, key):
+    """ Mean of a boolean field, None for an empty group (JSON has no NaN). """
+    return float(np.mean([r[key] for r in records])) if records else None
+
+
+def summarize_place_errors(records):
+    """ Clean vs corrective episodes reported apart: a failing correction must not
+        hide behind the clean episodes' success rate. """
+    with_error = [r for r in records if r.get("place_offset") is not None]
+    clean = [r for r in records if r.get("place_offset") is None]
+    corrected = [r for r in with_error if r["corrected"]]
+    return {
+        "place_error_fraction": len(with_error) / len(records),
+        "success_rate_clean": _rate(clean, "is_success"),
+        "success_rate_place_error": _rate(with_error, "is_success"),
+        "correction_reached_rate": _rate(with_error, "corrected"),
+        "correction_steps_mean": (float(np.mean([r["correction_steps"] for r in corrected]))
+                                  if corrected else None),
+        "label_valid_frac_mean": float(np.mean([r["label_valid_frac"] for r in records])),
+    }
+
+
 def summarize(records, wall_time):
     """ Aggregates episode records into the numbers worth reading. """
     returns = np.array([r["return"] for r in records])
@@ -101,6 +175,7 @@ def summarize(records, wall_time):
     total_steps = int(lengths.sum())
 
     return {
+        **summarize_place_errors(records),
         "episodes": len(records),
         "total_steps": total_steps,
         "fps": total_steps / wall_time if wall_time > 0 else float("nan"),
@@ -151,7 +226,15 @@ def print_summary(stats, grasp_dist_thresh, dt):
     if stats["failure_phases"]:
         breakdown = "  ".join(f"{phase}={n}" for phase, n in stats["failure_phases"].items())
         print(f"  gave up in        : {breakdown}")
-    
+    if stats["place_error_fraction"] > 0:
+        fmt = lambda v, spec: "-" if v is None else format(v, spec)
+        print(f"place_error_fraction: {stats['place_error_fraction']:.3f}")
+        print(f"success clean/error : {fmt(stats['success_rate_clean'], '.3f')} / "
+              f"{fmt(stats['success_rate_place_error'], '.3f')}")
+        print(f"correction reached  : {fmt(stats['correction_reached_rate'], '.3f')} "
+              f"(mean {fmt(stats['correction_steps_mean'], '.1f')} steps)")
+        print(f"label_valid frac    : {stats['label_valid_frac_mean']:.3f}")
+
 def collect_demos():
     args = parse_args()
     
@@ -159,18 +242,19 @@ def collect_demos():
     run_dir = Path(args.output) / run_name
     run_dir.mkdir(parents=True, exist_ok=True)
     
-    env = FrankaPickPlaceEnv(level=args.level, perturbation=args.perturbation)
+    place_error = args.place_error_rate > 0
+    max_episode_steps = episode_limit(args.perturbation, place_error)
+    env = FrankaPickPlaceEnv(level=args.level, perturbation=args.perturbation,
+                             max_episode_steps=max_episode_steps)
     expert = ScriptedExpert()
 
     # The expert's phase budgets must run out before the env truncates, otherwise
     # a stuck episode reports "out of time" instead of naming the phase it hung in.
-
-    budget = sum(v for v in PHASE_BUDGET.values() if v < env.max_episode_steps)
+    budget = worst_case_steps(place_error)
     assert budget < env.max_episode_steps, (
         f"phase budgets ({budget}) leave no room for SETTLE within "
         f"max_episode_steps={env.max_episode_steps}"
     )
-
 
     records = []
     n_success = attempts = 0
@@ -178,9 +262,8 @@ def collect_demos():
     try:
         with open(run_dir / "episodes.jsonl", "w") as f:
             while n_success < args.episodes and attempts < args.max_attempts:
-                record, traj = run_episode(env, expert,
-                                            args.seed + attempts,
-                                            args.verbose)
+                expert.place_offset = sample_place_offset(place_error_rng(args.seed, attempts), args.place_error_rate, args.place_error_range)
+                record, traj = run_episode(env, expert, args.seed + attempts, args.verbose)
                 attempts += 1
                 records.append(record)
                 f.write(json.dumps(record) + "\n")
@@ -194,6 +277,7 @@ def collect_demos():
                 print(f"[{attempts}] success={int(record['is_success'])} "
                       f"len={record['length']:3d} "
                       f"pert={int(record['perturbed'])} "
+                      f"err={int(record['place_offset'] is not None)} "
                       f"phase={record['failure_phase'] or '-'} "
                       f"({n_success}/{args.episodes} collected)")
     finally:
@@ -224,6 +308,10 @@ def collect_demos():
         "gripper_range": list(cfg.GRIPPER_RANGE),
         "n_episodes": n_success,
         "attempts": attempts,
+        "max_episode_steps": env.max_episode_steps,
+        "place_error_rate": args.place_error_rate,
+        "place_error_range": list(args.place_error_range),
+        "has_label_mask": True,
     }
     
     with open(run_dir / "summary.json", "w") as f:
