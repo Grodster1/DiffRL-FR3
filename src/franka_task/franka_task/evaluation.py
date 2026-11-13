@@ -8,9 +8,7 @@ from franka_task.gym_env import FrankaPickPlaceEnv
 
 
 def wilson_interval(successes, n, z=1.96):
-    """ 95% Wilson score interval for a binomial rate. Unlike the normal
-        approximation it stays inside [0, 1] and is usable at 0/n and n/n,
-        which is where small evaluation runs tend to land. """
+    """ 95% Wilson score interval for a binomial rate. """
     if n == 0:
         return float("nan"), float("nan")
 
@@ -67,8 +65,6 @@ def summarize(records):
     lengths = np.array([r["length"] for r in records])
     total_steps = int(lengths.sum())
     ci_low, ci_high = wilson_interval(successes, n)
-    # Where the cube ended when the episode neither succeeded nor dropped it -
-    # tells "placed just off target" apart from "never put down".
     missed = [r["final_cube_to_goal_xy"] for r in records if not (r["is_success"] or r["dropped"])]
 
     return {

@@ -64,8 +64,7 @@ def count_episodes(demo_dirs):
 
 @torch.no_grad()
 def validation_loss(policy, loader, device, seed=0):
-    """ Mean loss over the val set. Noise and diffusion steps are drawn from a fixed
-        seed inside a forked RNG, so epochs are comparable and training noise is untouched. """
+    """ Mean loss over the val set. """
     device = torch.device(device)
     cuda_devices = []
     if device.type == "cuda":
@@ -101,8 +100,7 @@ def save_checkpoint(path, policy, ema, optimizer, lr_scheduler, epoch, step, con
     torch.save(checkpoint, tmp_path)
     tmp_path.replace(path)
 def read_demo_meta(demo_dirs):
-    """ meta.json of every demo dir; mixing dirs recorded with a different observation
-        layout or action scale would silently train on inconsistent data. """
+    """ meta.json of every demo dir. """
     metas = []
     for d in demo_dirs:
         with open(Path(d) / "meta.json") as f:

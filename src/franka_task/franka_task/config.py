@@ -73,6 +73,7 @@ CURRICULUM_XY_JITTER = 0.075
 # Level 3
 PERTURBATIONS = ("displace", "goal_switch")
 PERTURB_RNG_STREAM = 1
+PLACE_ERROR_RNG_STREAM = 2   
 CUBE_START_XY_JITTER = (0.05, 0.15)
 CUBE_START_JITTER_TRIGGER = (0.08, 0.12)
 CUBE_START_XY_BOX = np.array([[0.25, -0.25], [0.60, 0.25]])  # [Z] IK from Q_READY converges on a 5 cm grid at z=0.425 and HOVER_Z=0.55; x=0.65 fails at hover for |y|>0.15

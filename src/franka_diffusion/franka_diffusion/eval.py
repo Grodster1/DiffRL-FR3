@@ -61,8 +61,7 @@ def load_policy(checkpoint_path, device):
 
 
 class DiffusionPolicyRunner:
-    """ act(obs) for run_episode: keeps the observation history and the queue of
-        planned actions, queries the policy only when the queue runs out. """
+    """ act(obs) for run_episode: keeps the observation history and the queue of planned actions"""
 
     def __init__(self, policy, device):
         self.policy = policy
