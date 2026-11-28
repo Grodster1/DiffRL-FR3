@@ -359,6 +359,14 @@ docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /
 docker exec -it franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; cd /ws && ros2 run franka_diffusion eval_dp data/runs/dp_L1_seed0_<data> --level L1 --episodes 50"
 ```
 
+### Zestawienie metod (`eval_report`)
+
+```bash
+# tabela markdown po wszystkich kryteriach (skuteczność, odłożenie, ruch, odporność, koszt); bez Gazebo, można w trakcie treningu
+docker exec franka_sim bash -c "source /opt/ros/jazzy/setup.bash && source /ws/install/setup.bash; cd /ws && ros2 run franka_task eval_report evaluation/*/ --csv evaluation/report.csv"
+```
+> Miary ruchu mają tylko ewaluacje zrobione po przebudowie `franka_task` (26.11.2026) - starsze trzeba powtórzyć.
+
 ---
 
 ## GPU / CUDA

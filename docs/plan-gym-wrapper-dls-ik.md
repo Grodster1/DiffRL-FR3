@@ -7,7 +7,7 @@ są `active`, chwyt i podniesienie kostki zweryfikowane ręcznie przez `rqt_join
 Docker build naprawiony (pin `setuptools<81` - `rosdep` wymaga `pkg_resources`).
 
 Brakuje warstwy, która zamienia tę symulację w środowisko uczenia: polityka ma wystawiać
-akcję `(Δx, Δy, Δz, g)` i dostawać wektor obserwacji, a nie mówić do JTC bezpośrednio.
+akcję `(delta_x, delta_y, delta_z, g)` i dostawać wektor obserwacji, a nie mówić do JTC bezpośrednio.
 To jest krok 4-5 z „Następnych kroków" w `thesis-project-context.md` i wspólny fundament
 dla SAC/PPO, Diffusion Policy **i** skryptowanego eksperta - zasada uczciwości porównania
 wymaga, żeby wszystkie trzy szły dokładnie tym samym torem sterowania.
@@ -106,7 +106,7 @@ def clip_to_joint_limits(q, lower, upper) -> (q_clipped, hit_limit: bool)
 ```
 
 **Kontrakt IK z resztą systemu:** funkcja wyższego rzędu w `gym_env` robi
-`p_des = clip_to_workspace(p_cur + Δ)` → `err6` → `dq` → `q_cmd = q + dq` →
+`p_des = clip_to_workspace(p_cur + delta_)` → `err6` → `dq` → `q_cmd = q + dq` →
 `clip_to_joint_limits`. Jeśli `hit_limit` albo `‖dq‖` przekracza próg (bliskość osobliwości)
 → **no-op** (nie wysyłaj komendy) + inkrementacja licznika `ik_failures`.
 Ten licznik idzie do `info` - thesis-context wprost chce go raportować jako statystykę
@@ -162,7 +162,7 @@ ale nie schodź niżej bez sprawdzenia.
 
 `FrankaPickPlaceEnv(gymnasium.Env)`, `dt = 0.05` (20 Hz), `max_episode_steps ≈ 200` (10 s).
 
-**Action space:** `Box(-1, 1, (4,))`. `a[:3] x 0.05 m` = Δpozycja, `a[3] > 0` → chwytak zamknięty
+**Action space:** `Box(-1, 1, (4,))`. `a[:3] x 0.05 m` = delta_pozycja, `a[3] > 0` → chwytak zamknięty
 (binarnie z progiem - FurnitureBench; wartość „zamknięte" to jednocześnie gałka docisku
 z pkt. 5 sekcji o chwytaku w thesis-context: kostka 5 cm → palec nominalnie 0.025 m,
 komenda niższa = przesterowanie = większa siła normalna. Start: 0.020).
@@ -197,7 +197,7 @@ Trzy klasy oznaczałyby trzy kopie reward i obserwacji - gwarantowany rozjazd.
 Kolejno, każdy krok musi przejść przed następnym:
 
 1. **Unit, bez Gazebo:** `docker exec franka_sim bash -c "cd /ws && python3 -m pytest src/franka_rl/test -v"`
-2. **Smoke IK na żywo:** bringup + skrypt, który wysyła 20 kroków `Δ = (0, 0, −0.01)`;
+2. **Smoke IK na żywo:** bringup + skrypt, który wysyła 20 kroków `delta_ = (0, 0, −0.01)`;
    `gz model -m fr3 -p` ma dalej pokazywać pozę bazy `0 0 0` (robot nie przewrócony),
    a EE ma zjechać o ~20 cm.
 3. **Zamrożenie orientacji:** po 100 losowych krokach kąt między osią Z chwytaka a `(0,0,−1)`

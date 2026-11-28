@@ -21,7 +21,7 @@ Zadanie: **Pick & Place** w trzech wariantach trudności:
 2. **L2 - Randomizacja:** losowa pozycja obiektu w workspace
 3. **L3 - Perturbacje:** L2 + dynamiczne zakłócenia w trakcie ruchu
 
-Metryki porównawcze: skuteczność zadania (success rate), efektywność próbkowa, jakość trajektorii (smoothness), odporność na zakłócenia.
+Kryteria porównawcze: skuteczność wykonania zadania (kryterium główne), precyzja odłożenia obiektu, efektywność i jakość ruchu, odporność na wzrost trudności, koszt uzyskania polityki (dane i czas uczenia). Miary: sekcja „Ewaluacja i eksperymenty - ustalenia".
 
 ---
 
@@ -78,12 +78,12 @@ Wariant **state-based** (oracle state z Gazebo), wektor ~20-30 wymiarów:
 **4D delta-EE, orientacja zamrożona (chwytak pionowo w dół):**
 
 ```
-a = (Δx, Δy, Δz, g) ∈ [-1, 1]⁴
+a = (delta_x, delta_y, delta_z, g) ∈ [-1, 1]⁴
 ```
 
 - Skalowanie: nominalnie `ACTION_SCALE` = **5 cm na oś na krok** przy `dt` = 50 ms (20 Hz).
   **Faktyczny ruch EE to 1-3 cm/krok** (zmierzone 10.2026), bo wąskim gardłem jest limit
-  prędkości stawów (`MAX_JOINT_VEL` = 1.0 rad/s → `|Δq| ≤ 0.05` rad/krok, patrz „Tor sterowania"),
+  prędkości stawów (`MAX_JOINT_VEL` = 1.0 rad/s → `|delta_q| ≤ 0.05` rad/krok, patrz „Tor sterowania"),
   a nie `ACTION_SCALE`. Pełna akcja jednej osi daje (kinematycznie, jeden krok):
 
   | Poza | ±x | ±y | ±z | przekątna XYZ (zadane 8.7) |
@@ -106,11 +106,11 @@ a = (Δx, Δy, Δz, g) ∈ [-1, 1]⁴
 ### Tor sterowania
 
 ```
-Polityka (ΔEE @ 10-20 Hz)
+Polityka (delta_EE @ 10-20 Hz)
   → clip akcji + clip do workspace box (x∈[-0.15,0.7], y∈[-0.6,0.6], z∈[0.42,0.65])
   → IK: damped least-squares na jakobianie (pinocchio), q̇ = Jᵀ(JJᵀ+λ²I)⁻¹·err
   → clip do limitów stawów z marginesem CLIP_MARGIN = 0.05 rad
-  → limit_joint_step: cały krok stawów skalowany tak, by max |Δq| ≤ MAX_JOINT_VEL·dt = 0.05 rad
+  → limit_joint_step: cały krok stawów skalowany tak, by max |delta_q| ≤ MAX_JOINT_VEL·dt = 0.05 rad
   → joint_trajectory_controller (jednopunktowa trajektoria, time_from_start ≈ dt)
   → gz_ros2_control (interfejs pozycyjny) → Gazebo
   → obserwacje wracają do polityki
@@ -139,7 +139,7 @@ Polityka (ΔEE @ 10-20 Hz)
 - Porażka IK (osobliwość/limit stawu) = no-op + ewentualna mała kara; **logować częstość**
   (ciekawa statystyka porównawcza DP vs RL) - licznik `ik_failures` w `info` wrappera.
 - JTC zamiast forward_position_controller - interpolacja między komendami = gładszy ruch, istotne przy metryce smoothness.
-- **Zasada uczciwości porównania:** identyczny action space, identyczny kontroler i konfiguracja dla RL, DP **i eksperta zbierającego demonstracje** (ekspert nagrywa sekwencje (obs, ΔEE, g) wykonywane tym samym torem - NIE surowe plany MoveIt).
+- **Zasada uczciwości porównania:** identyczny action space, identyczny kontroler i konfiguracja dla RL, DP **i eksperta zbierającego demonstracje** (ekspert nagrywa sekwencje (obs, delta_EE, g) wykonywane tym samym torem - NIE surowe plany MoveIt).
 - **`limit_joint_step` + `MAX_JOINT_VEL = 1.0` rad/s zostają (decyzja 08.10.2026).** Wprowadzone
   jako naprawa ucieczki `joint2` do limitu (pomiar 13.09: przy 1.0 rad/s przestrzelenie 0.000,
   od ~2 rad/s ucieczka do twardego ogranicznika i blokada, patrz „Znane problemy" pkt 1).
@@ -304,7 +304,7 @@ Polityka (ΔEE @ 10-20 Hz)
   na oś vs tolerancja 5 cm) - **wiszenie z kostką było racjonalną strategią**, nie błędem
   uczenia. Ten sam klif karał już samo opuszczanie kostki na blat poza tolerancją (gaśnie
   `is_grasped` poniżej 0.435), stąd wiszenie ~10 cm nad celem. Naprawa: człon sięgania nie wraca,
-  dopóki środek kostki jest w rzucie stołu celu: `|Δx|, |Δy| < GOAL_TABLE_BOUND = 0.125` [W]
+  dopóki środek kostki jest w rzucie stołu celu: `|delta_x|, |delta_y| < GOAL_TABLE_BOUND = 0.125` [W]
   (kwadrat, nie koło - stół jest prostopadłościanem; `z` nie jest sprawdzane, bo stół to pełna
   bryła od podłogi, więc środek kostki w jego rzucie nie może być poniżej blatu). Po zmianie
   kostka obok celu kosztuje **−0.09/krok** (zmierzone w buforze), czyli tyle co trzymanie.
@@ -662,7 +662,40 @@ Polityka (ΔEE @ 10-20 Hz)
   nie ma. Na L1 wynik czytać zero-jedynkowo; przedziały mają sens od L2 (100 epizodów).
 - **Wybór checkpointu:** ewaluacja deterministyczna checkpointów z okresu plateau (5 epizodów na
   L1 wystarczy), nie samych końcowych wag - polityka potrafi oscylować (`_curriculum_v2`).
-- Smoothness: całka z jerku / suma kwadratów przyspieszeń stawów + długość ścieżki EE.
+- **Kryteria porównania (11.2026).** Metody porównujemy pod względem skuteczności wykonania
+  zadania, precyzji odłożenia obiektu, efektywności i jakości ruchu, odporności na wzrost trudności
+  oraz kosztu uzyskania polityki (dane i czas uczenia). Kryterium główne: skuteczność. Każde
+  kryterium ma swoją miarę - pierwsze trzy liczy `franka_task.evaluation` z jednego epizodu,
+  dwa ostatnie składa `eval_report` z kilku ewaluacji i z katalogu treningu:
+
+  | Kryterium | Miara | Skąd |
+  |---|---|---|
+  | Skuteczność | `success_rate` + przedział Wilsona 95% | `summarize` |
+  | Precyzja odłożenia | `place_xy_mean` / `_median` / `_p95` - odległość xy kostki od celu na końcu udanego epizodu | `final_cube_to_goal_xy` |
+  | Efektywność ruchu | `duration_s` (czas do sukcesu), `ee_path_length` (Σ‖delta_p_EE‖) | `motion_metrics` |
+  | Jakość ruchu | `joint_jerk_rms`, `joint_acc_sq_mean` (stawy), `action_delta_mean` (‖a_t − a_{t−1}‖ xyz), `gripper_switches` | `motion_metrics` |
+  | Odporność | skuteczność względna: SR na L3 / SR tej samej polityki na poziomie treningowym; `recovery_steps` (kroki od perturbacji do sukcesu) | `eval_report`, `run_episode` |
+  | Koszt | SAC/PPO: kroki środowiska + czas treningu; DP: liczba demo, kroki demo, czas zbierania, kroki gradientu, czas treningu | `eval_report` |
+
+- **Miary odłożenia i ruchu liczone tylko z udanych epizodów.** Porażka biegnie do limitu kroków,
+  więc zawyżyłaby czas i długość ścieżki i mieszałaby skuteczność z jakością ruchu - skuteczność
+  ma już własną miarę. Skutek uboczny: przy niskim SR mediany stoją na kilku epizodach - czytać
+  razem z `n` sukcesów. `place_xy` jest z góry ograniczone tolerancją sukcesu (5 cm), więc różnicuje
+  metody w obrębie tolerancji, a nie mierzy błędu bezwzględnego.
+- **Jerk i przyspieszenia z różnic skończonych `dq_arm` próbkowanego co krok sterowania (~51 ms),
+  uśrednione po czasie epizodu.** JTC interpoluje w 1 kHz, my widzimy 20 Hz, więc to miara
+  **względna** między metodami (ten sam tor sterowania), nie bezwzględny jerk ramienia.
+  Uśrednienie zamiast całki, żeby dłuższy epizod nie był karany dwa razy - długość mierzy
+  `duration_s`. `dt` = `sim_dt_mean` epizodu (rzeczywisty okres, ~0.051 s), nie nominalne 0.05.
+  `action_delta_mean` dodane, bo pokazuje różnicę na poziomie polityki: DP zmienia akcję skokowo
+  na granicy chunka (co `T_a` kroków), SAC deterministyczny - co krok.
+- **Koszt treningu.** SAC/PPO: czas z `monitor*.csv` (suma po wznowieniach, ucięta na
+  `num_timesteps` ewaluowanego modelu) - zawiera też epizody powtórzone po wznowieniu, bo to
+  realny koszt. Run wznowiony z wag innego runu (np. `_curriculum_v2`) pokazuje tylko własny
+  odcinek - koszt łańcucha trzeba zsumować ręcznie. DP: od 26.11.2026 `train_dp` zapisuje
+  `wall_time_s` w `metrics.csv`; dla wcześniejszych runów czas szacowany z czasów plików
+  (`config.json` → checkpoint), oznaczony `~`. Koszt DP liczymy łącznie: zbieranie demo
+  (z `summary.json` zbioru) + trening; projekt eksperta to koszt jakościowy, poza liczbami.
 - Efektywność próbkowa - dwie osie: kroki środowiska (RL) vs koszt demonstracji (DP); raportować obie.
 - **Hipoteza na L3 (najciekawszy potencjalny wynik):** chunking DP (otwarta pętla przez T_a kroków) vs reaktywność RL co krok - przewaga DP z L1/L2 może stopnieć/odwrócić się przy perturbacjach; ablacja T_a vs smoothness.
 - Gazebo ↔ Gym: krokowanie symulacji przez serwis `/world/<name>/control` (`multi_step`) albo pauza+odpauzowanie - bez tego trening niepowtarzalny i wolny. Argument za Gazebo mimo to: integracja ROS 2 + realizm stacku sterowania (MuJoCo/Isaac = standard społeczności RL, odnotować).
@@ -1091,7 +1124,7 @@ prawej stronie robota (90° w Z względem stołu głównego), robot jest w środ
      sprawdzono**.
    - **TODO:**
      1. ~~**Ograniczyć zmianę stawów na krok** w `step()`.~~ **DONE** - `limit_joint_step` +
-        `MAX_JOINT_VEL = 1.0` rad/s (`|Δq| ≤ 0.05` rad przy `dt = 0.05`). Od wdrożenia zero
+        `MAX_JOINT_VEL = 1.0` rad/s (`|delta_q| ≤ 0.05` rad przy `dt = 0.05`). Od wdrożenia zero
         blokad w ~700k kroków treningu. Mechanizm w silniku dalej niewyjaśniony - limit
         omija warunek wyzwalający, nie naprawia przyczyny. Koszt i decyzja o pozostawieniu:
         „Tor sterowania".
