@@ -1,0 +1,48 @@
+{
+  "checkpoint": "data/runs/dp_L1_seed0_20261028_1129/latest.pt",
+  "algo": "dp",
+  "epoch": 2000,
+  "step": 70000,
+  "trained_on": "L1",
+  "level": "L1",
+  "perturbation": null,
+  "seed": 1000,
+  "device": "cuda",
+  "num_inference_steps": 10,
+  "wall_time_s": 157.52075337799943,
+  "inference_latency": {
+    "queries": 722,
+    "mean_ms": 63.827895551236715,
+    "p95_ms": 67.43136135005443,
+    "max_ms": 1289.6599229998174,
+    "per_env_step_ms": 7.978486943904589
+  },
+  "all": {
+    "episodes": 50,
+    "total_steps": 5723,
+    "success_rate": 0.96,
+    "success_ci95": [
+      0.8653966212204534,
+      0.9889613473391734
+    ],
+    "grasp_rate": 0.98,
+    "drop_rate": 0.0,
+    "release_attempt_rate": 0.02,
+    "return_mean": -62.61574898034717,
+    "return_std": 40.596317640394155,
+    "length_mean": 114.46,
+    "missed_final_xy_median": 0.3931720301177575,
+    "ik_failure_rate": 0.0054167394723047355,
+    "place_xy_mean": 0.014800770653702033,
+    "place_xy_median": 0.014708029320680969,
+    "place_xy_p95": 0.02190138611300688,
+    "success_length_median": 111.0,
+    "duration_s_median": 7.721563636363623,
+    "ee_path_length_median": 1.294720362346978,
+    "joint_jerk_rms_median": 245.97479462997,
+    "joint_acc_sq_median": 104.49701804878329,
+    "action_delta_median": 0.1041434965732447,
+    "gripper_switches_mean": 2.0,
+    "recovery_steps_median": NaN
+  }
+}

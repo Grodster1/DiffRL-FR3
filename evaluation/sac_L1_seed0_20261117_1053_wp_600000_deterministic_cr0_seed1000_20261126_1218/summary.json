@@ -1,0 +1,39 @@
+{
+  "model": "data/runs/sac_L1_seed0_20261117_1053_wp/latest.zip",
+  "algo": "sac",
+  "num_timesteps": 600000,
+  "mode": "deterministic",
+  "level": "L1",
+  "perturbation": null,
+  "seed": 1000,
+  "curriculum_rate": 0.0,
+  "wall_time_s": 79.16305702099999,
+  "all": {
+    "episodes": 50,
+    "total_steps": 3119,
+    "success_rate": 0.98,
+    "success_ci95": [
+      0.8950431352816304,
+      0.9964608319110235
+    ],
+    "grasp_rate": 1.0,
+    "drop_rate": 0.0,
+    "release_attempt_rate": 1.0,
+    "return_mean": -18.29009003819215,
+    "return_std": 3.947594441291086,
+    "length_mean": 62.38,
+    "missed_final_xy_median": 0.05123335256258,
+    "ik_failure_rate": 0.009297851875601153,
+    "place_xy_mean": 0.022793277200856825,
+    "place_xy_median": 0.02219168930056073,
+    "place_xy_p95": 0.031184988377339493,
+    "success_length_median": 60.0,
+    "duration_s_median": 3.0528813559321555,
+    "ee_path_length_median": 1.0176651009345334,
+    "joint_jerk_rms_median": 453.32554969867203,
+    "joint_acc_sq_median": 215.71977325571507,
+    "action_delta_median": 0.29008385713052615,
+    "gripper_switches_mean": 2.1020408163265305,
+    "recovery_steps_median": NaN
+  }
+}
