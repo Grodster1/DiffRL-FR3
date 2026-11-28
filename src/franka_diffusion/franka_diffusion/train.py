@@ -1,4 +1,4 @@
-import argparse, csv, json
+import argparse, csv, json, time
 from datetime import datetime
 from pathlib import Path
 
@@ -161,7 +161,8 @@ def train_dp():
     try:
         with open(run_dir / "metrics.csv", "w", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["epoch", "step", "train_loss", "val_loss", "lr"])
+            writer.writerow(["epoch", "step", "train_loss", "val_loss", "lr", "wall_time_s"])
+            start = time.monotonic()  # training cost - read by eval_report
 
             for epoch in range(args.epochs):
                 policy.train()
@@ -189,7 +190,8 @@ def train_dp():
 
                 train_loss = total / n
                 lr = lr_scheduler.get_last_lr()[0]
-                writer.writerow([epoch + 1, step, f"{train_loss:.6f}", f"{val_loss:.6f}", f"{lr:.3e}"])
+                writer.writerow([epoch + 1, step, f"{train_loss:.6f}", f"{val_loss:.6f}", f"{lr:.3e}",
+                                 f"{time.monotonic() - start:.1f}"])
                 f.flush()
 
                 if (epoch + 1) % 10 == 0 or epoch == 0:

@@ -82,7 +82,12 @@ class FrankaPickPlaceEnv(gym.Env):
     @property
     def obs_dict(self):
         return self._last_obs_dict
-    
+
+    @property
+    def joint_velocities(self):
+        """ Arm joint velocities [rad/s] from the last state read - used by motion metrics. """
+        return np.array(self._last_state["dq_arm"], dtype=float)
+
     def _solve_ik_path(self, p_to, q_init, step = cfg.ACTION_SCALE):
         """ Chains ACTION_SCALE-sized IK solves. A single jump of 0.6 m calls the
             dq_max guard in solve_ik, which exists for per-step use. """

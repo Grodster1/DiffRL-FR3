@@ -20,6 +20,7 @@ setup(
     entry_points = {
         'console_scripts' : [
             'collect_demos = franka_task.collect_demos:collect_demos',
+            'eval_report = franka_task.report:eval_report',
         ],
     },
 )

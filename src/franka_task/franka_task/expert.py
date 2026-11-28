@@ -22,13 +22,9 @@ PHASE_BUDGET = {
     APPROACH: 45, DESCEND: 18, CLOSE: GRIP_STEPS + 2, LIFT:18,
     TRANSPORT: 75, PLACE: 16, RELEASE: GRIP_STEPS + 2, SETTLE: 10**9
 }
-# The trip back after an L3 goal switch (~0.8 m, past the robot base) outlasts the longest
-# regular transport; 75 timed out 3/40 episodes, each exactly 76 steps after the switch
+
 SWITCH_TRANSPORT_BUDGET = 120
 
-# Corrective demonstrations (DP): PLACE deliberately lowers the cube onto goal + place_offset,
-# then lifts it, shifts it over the goal and places it again. Diagnosis: DP L2 put the cube
-# down 4-8 cm off target and never recovered - clean demos have no such state (0/121).
 CORRECTION_LIFT = 0.03     # [P] lift target above the table; LIFT_OFF ends within POS_TOL -> >= 2 cm clearance
 CORRECTION_BUDGET = 30     # [P] lift + shift (<= 6 cm) + lower at 1-3 cm/step, with margin
 LIFT_OFF, SHIFT, LOWER = range(3)
