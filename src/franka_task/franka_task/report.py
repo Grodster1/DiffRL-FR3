@@ -188,13 +188,13 @@ def _data(row):
     if row["algo"] == "dp":
         collect = row["collect_s"]
         collect = "" if np.isnan(collect) else f", {collect / 60:.1f} min"
-        return f"{row['demos']} demo / {row['demo_steps']} kr.{collect}"
-    return f"{row['env_steps'] / 1e6:.2f}M kr."
+        return f"{row['demos']} demos / {row['demo_steps']} steps{collect}"
+    return f"{row['env_steps'] / 1e6:.2f}M steps"
 
 
-COLUMNS = ["ewaluacja", "metoda", "trening", "test", "n", "SR [95% CI]", "SR wzgl.",
-           "odłożenie xy śr / p95 [cm]", "czas [s]", "ścieżka EE [m]", "jerk rms",
-           "delta_a", "przeł. chwyt.", "powrót [kr.]", "dane", "czas treningu"]
+COLUMNS = ["evaluation", "method", "trained on", "test", "n", "success [95% CI]", "relative SR",
+           "placement xy mean / p95 [cm]", "time [s]", "EE path [m]", "jerk rms",
+           "delta_a", "gripper switches", "recovery [steps]", "data", "training time"]
 
 
 def markdown_row(row):
@@ -225,9 +225,9 @@ def print_markdown(rows, out=sys.stdout):
     print("|" + "---|" * len(COLUMNS), file=out)
     for row in rows:
         print("| " + " | ".join(markdown_row(row)) + " |", file=out)
-    print("\nMiary ruchu i odłożenia z udanych epizodów (mediany); `-` = brak danych "
-          "(ewaluacja sprzed miary albo zero sukcesów). `~` = czas treningu szacowany z czasów plików.",
-          file=out)
+    print("\nMotion and placement metrics from successful episodes (medians); `-` = no data "
+          "(evaluation predates the metric, or zero successes). `~` = training time estimated "
+          "from file timestamps.", file=out)
 
 
 def write_csv(rows, path):
