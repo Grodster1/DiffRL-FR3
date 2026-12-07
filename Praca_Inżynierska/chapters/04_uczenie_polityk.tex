@@ -1,0 +1,191 @@
+\chapter{Uczenie polityk}
+\label{chap:fourth}
+W~rozdziale opisano sposób uczenia porównywanych polityk. W~pierwszej części przedstawiono elementy wspólne dla algorytmów uczenia ze wzmocnieniem, tj. funkcję nagrody, rozkład stanów początkowych oraz procedurę uczenia, a~następnie konfigurację algorytmów SAC i~PPO. W~drugiej części omówiono ekspert programowy wykorzystany do zgromadzenia zbioru demonstracji oraz konfigurację modelu Diffusion Policy. Protokół ewaluacji oraz uzyskane wyniki przedstawiono w~rozdziale~\ref{chap:fifth}.
+
+\section{Uczenie ze wzmocnieniem}
+\label{sec:uczenie-rl}
+Algorytmy SAC i~PPO uczono w~środowisku opisanym w~rozdziale~\ref{chap:third}, z~wykorzystaniem implementacji z~biblioteki Stable-Baselines3. Oba algorytmy korzystały z~tej samej funkcji nagrody oraz tego samego rozkładu stanów początkowych. Hiperparametry oraz szczegóły procedury uczenia przedstawiono osobno dla każdego z~algorytmów.
+
+\subsection{Funkcja nagrody}
+\label{subsec:nagroda}
+Najprostszą postacią nagrody dla rozważanego zadania jest nagroda rzadka, przyznawana wyłącznie po spełnieniu warunku sukcesu~\eqref{eq:sukces}. W~eksperymentach wstępnych algorytm SAC uczony z~taką nagrodą nie osiągnął ani jednego sukcesu na poziomie L1. Wynika to z~wieloetapowej struktury zadania: aby otrzymać nagrodę, agent musi w~wyniku losowej eksploracji kolejno zbliżyć się do kostki, chwycić ją, unieść, przenieść nad stół docelowy i~odłożyć, co jest skrajnie mało prawdopodobne. 
+
+W~eksperymentach wstępnych sprawdzono również kształtowanie nagrody oparte na potencjale~\eqref{eq:pbrs}, z~potencjałem równym ujemnemu kosztowi stanu. W~rozważanym zadaniu okazało się ono jednak niekorzystne. Przy $\gamma < 1$ pozostawanie w~miejscu dawało dodatnią nagrodę $-(1-\gamma)\Phi(s)$, rosnącą wraz z~odległością od celu, a~zmiany potencjału związane z~chwyceniem kostki były pomijalnie małe. Ponadto przy zakończeniu epizodu na skutek upuszczenia kostki agent otrzymywał nagrodę $-\Phi(s) > 0$, co czyniło porzucenie zadania opłacalnym. Z~tego względu zastosowano nagrodę w~postaci ujemnego kosztu stanu omówionej w~podrozdziale~\ref{subsec:reward-shaping}.
+
+Nagroda w~kroku $t$ ma postać
+\begin{equation}
+    r_t = c(s_{t+1}) + R_{\mathrm{ch}}\,\mathds{1}_{\mathrm{ch}}
+        + R_{\mathrm{s}}\,\mathds{1}_{\mathrm{s}}
+        - k_{\mathrm{e}} \lVert a_t \rVert^2,
+    \label{eq:nagroda}
+\end{equation}
+gdzie symbolami $R$ oznaczono jednorazowe premie przyznawane za wystąpienie zdarzenia, symbolami $k$ -- wagi składników ciągłych, a~$\mathds{1}$ -- funkcje wskaźnikowe, przyjmujące wartość 1, gdy dany warunek jest spełniony, i~0 w~przeciwnym razie. Składnik $c(s_{t+1})$ jest kosztem stanu osiągniętego po wykonaniu akcji $a_t$. Premia $R_{\mathrm{ch}}$ przyznawana jest w~kroku, w~którym kostka zostaje chwycona po raz pierwszy w~danym epizodzie, a~premia $R_{\mathrm{s}}$ -- w~kroku spełnienia warunku sukcesu~\eqref{eq:sukces}. Ostatni składnik stanowi karę za duże wartości akcji, ograniczającą gwałtowne ruchy.
+
+Koszt stanu zdefiniowano jako
+\begin{equation}
+    c(s) = -k_{\mathrm{tr}}\, d_{\mathrm{tr}}
+      - \mathds{1}_{\mathrm{r}} \left( k_{\mathrm{r}} \lVert d_{ec} \rVert
+      + k_{\mathrm{p}} (1 - p) \right)
+      + b_{\mathrm{rel}}\, \mathds{1}_{\mathrm{rel}},
+    \label{eq:koszt-stanu}
+\end{equation}
+gdzie $d_{\mathrm{tr}}$ oznacza odległość transportu kostki do celu~\eqref{eq:odleglosc-transportu}, a~$p \in [0,1]$ -- postęp w~chwytaniu kostki~\eqref{eq:postep}. Wskaźnik $\mathds{1}_{\mathrm{r}}$ przyjmuje wartość 1, gdy kostka nie jest chwycona i~nie znajduje się nad stołem docelowym. Po chwyceniu kostki składniki związane z~sięganiem przestają więc wpływać na nagrodę, a~o~jej wartości decyduje odległość transportu. Wskaźnik $\mathds{1}_{\mathrm{rel}}$ przyjmuje wartość 1, gdy kostka leży w~obszarze celu, nie jest chwycona, a~chwytak jest otwarty szerzej niż przy chwycie. Premia $b_{\mathrm{rel}}$, przyznawana w~każdym takim kroku, zachęca agenta do puszczenia kostki po umieszczeniu jej na celu.
+
+Odległość transportu $d_{\mathrm{tr}}$ wyznaczana jest wzdłuż drogi prowadzącej przez punkt pośredni położony na wysokości $h$ nad celem:
+\begin{equation}
+    d_{\mathrm{tr}} =
+    \begin{cases}
+        \lVert d_{cg} + [0,\ 0,\ h]^T \rVert + h, & \text{gdy kostka znajduje się poza obszarem stołu docelowego},\\[2pt]
+        \lVert d_{cg} \rVert, & \text{w~przeciwnym razie},
+    \end{cases}
+    \label{eq:odleglosc-transportu}
+\end{equation}
+gdzie $h = \SI{8}{cm}$. Pierwszy człon odpowiada odległości kostki od punktu pośredniego, a~drugi -- pionowemu opuszczeniu kostki na cel. Po wprowadzeniu kostki nad stół docelowy, odległość liczona jest już bezpośrednio do celu. Punkt pośredni wprowadzono na podstawie ewaluacji polityki SAC uczonej na poziomie L2 z~odległością transportu liczoną bezpośrednio do celu. Podczas transportu kostki do prawego stołu docelowego chwytak uderzał w~jego krawędź. Nagroda premiowała skracanie odległości kostki od celu, a~ponieważ cel leży na wysokości, na której kostka spoczywa na stole, najkrótsza droga prowadziła tuż nad powierzchnią stołów i~nie dawała agentowi powodu, by unieść kostkę wyżej. Wprowadzenie punktu pośredniego sprawia, że najkorzystniejszą drogą staję się ta, która prowadzi nad stół docelowy na wysokości $h$. Dopiero gdy kostka znajdzie się w obszarze stołu docelowego następuje jej opuszczenie bezpośrednio na cel. Po tej zmianie polityki dla poziomów L1 i~L2 wytrenowano ponownie od początku, z~zastosowaniem zmodyfikowanej postaci nagrody.
+
+Postęp w~chwytaniu kostki $p$ wyznaczany jest jako średnia czterech składników odpowiadających kolejnym etapom chwytu:
+\begin{equation}
+    \begin{aligned}
+        p_1 &= 1 - \operatorname{clip}\!\left(\frac{d_{xy}}{r_{xy}},\, 0,\, 1\right), &
+        p_2 &= p_1 \left(1 - \operatorname{clip}\!\left(\frac{d_z}{r_z},\, 0,\, 1\right)\right),\\
+        p_3 &= p_2 \cdot \mathds{1}_{w}, &
+        p_4 &= p_3 \operatorname{clip}\!\left(\frac{z_c - z_0}{h_{\mathrm{lift}}},\, 0,\, 1\right),
+    \end{aligned}
+    \qquad p = \frac{1}{4}\sum_{i=1}^{4} p_i,
+    \label{eq:postep}
+\end{equation}
+gdzie $d_{xy}$ i~$d_z$ oznaczają odległość TCP od kostki odpowiednio w~płaszczyźnie poziomej i~w~pionie, $r_{xy} = r_z = \SI{5}{cm}$ -- zasięgi, w~których naliczany jest postęp, $\mathds{1}_{w}$ -- wskaźnik rozwarcia chwytaka odpowiadającego chwyceniu kostki, $z_c$ -- wysokość kostki, $z_0$ -- jej wysokość spoczynkowa na stole, a~$h_{\mathrm{lift}} = \SI{2}{cm}$ -- wysokość uniesienia. W implementacji zastosowano iloczyn, ponieważ każdy etap liczy się tylko wtedy, gdy poprzednie są spełnione.
+
+\newpage
+Poniżej przedstawiono tabelę parametrów funkcji nagrody
+\begin{table}[htbp]
+    \centering
+    \caption{Parametry funkcji nagrody}
+    \label{tab:nagroda}
+    \begin{tabular}{l l l}
+        \toprule
+        Parametr & Wartość & Znaczenie \\
+        \midrule
+        $k_{\mathrm{tr}}$ & 1,0 & waga odległości transportu \\
+        $k_{\mathrm{r}}$ & 1,0 & waga odległości TCP--kostka \\
+        $k_{\mathrm{p}}$ & 0,5 & waga postępu etapowego \\
+        $k_{\mathrm{e}}$ & 0,01 & waga kary za akcję \\
+        $b_{\mathrm{rel}}$ & 0,05 & premia za puszczenie kostki na celu (na krok) \\
+        $R_{\mathrm{ch}}$ & 1,0 & premia za pierwsze chwycenie \\
+        $R_{\mathrm{s}}$ & 20,0 & premia za sukces \\
+        $r_{xy}$, $r_z$ & \SI{5}{cm} & promienie wyrównania \\
+        $h_{\mathrm{lift}}$ & \SI{2}{cm} & wysokość uniesienia \\
+        $h$ & \SI{8}{cm} & wysokość punktu pośredniego \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Wszystkie składniki nagrody oraz warunek sukcesu obliczane są na podstawie wielkości wyrażonych w~jednostkach SI, przed normalizacją opisaną w~podrozdziale~\ref{subsec:obserwacje}. Obcinanie składowych obserwacji do przedziału $[-1,1]$ nie wpływa zatem na wartość nagrody.
+
+\subsection{Rozkład stanów początkowych}
+\label{subsec:starty}
+Aby przyspieszyć uczenie końcowej fazy zadania, rzadko odwiedzanej przy startach ze standardowego rozkładu (podrozdział~\ref{subsec:reward-shaping}), część epizodów treningowych rozpoczynano z~kostką trzymaną w~chwytaku nad obszarem docelowym. Epizod rozpoczynał się w~takim stanie z~prawdopodobieństwem $p_{\mathrm{c}} = 0{,}2$, natomiast w~pozostałych przypadkach -- w~stanie standardowym opisanym w~podrozdziale~\ref{subsec:scena}. Proporcja ta pozostawała stała przez cały trening, w~odróżnieniu od mechanizmu \textit{reverse curriculum}~\cite{florensa2018curriculum}, w~którym rozkład stanów początkowych zmienia się wraz z~postępem uczenia.
+
+Stan z~kostką w~chwytaku tworzony był w~kilku krokach. Najpierw losowano pozycję TCP nad celem, przesuniętą w~płaszczyźnie poziomej o~co najwyżej \SI{7,5}{cm} i~położoną na z~przedziału $[0,05, 0,2]$~m. Ramię przemieszczono do tej pozycji wykorzystując kinematykę odwrotną, po czym kostkę umieszczono bezpośrednio między palcami otwartego chwytaka i~zamykano chwytak. Stan akceptowano tylko wtedy, gdy flaga chwycenia potwierdziła trzymanie kostki. W~przeciwnym razie, podobnie jak w~przypadku niepowodzenia kinematyki odwrotnej, epizod rozpoczynał się w~stanie standardowym.
+
+Umieszczenie kostki bezpośrednio w~chwytaku jest efektywne wyłącznie w~symulacji i~służy przyśpieszeniu uczenia. Ewaluację polityk przeprowadzono wyłącznie w oparciu o~standardowe stany początkowe.
+
+\subsection{Procedura uczenia}
+\label{subsec:procedura-rl}
+Uczenie przeprowadzono na komputerze wyposażonym w~procesor AMD Ryzen~5~3600 (6~rdzeni, 12~wątków) oraz kartę graficzną NVIDIA GeForce RTX~4060 z~\SI{8}{GB} pamięci VRAM. Całe oprogramowanie, łącznie z~symulatorem, uruchamiano w~kontenerze Docker, co zapewniało powtarzalność środowiska. Ze względu na wymagania obliczeniowe symulatora w~trakcie uczenia działała jedna instancja Gazebo, a~więc agent korzystał z~jednego środowiska ($n_{\mathrm{envs}} = 1$). Tempo uczenia ograniczała zatem szybkość symulacji, a~nie obliczenia związane z~aktualizacją sieci neuronowych. Symulacja wykonywała średnio około 45~kroków środowiska na sekundę, czyli ok.\ 2,2~raza szybciej niż w~czasie rzeczywistym.
+
+Ograniczenie do jednego środowiska ma szczególne znaczenie dla algorytmu PPO. Jako metoda \textit{on-policy} PPO wykorzystuje każdą zebraną próbkę tylko w~jednej iteracji aktualizacji, a~typowe konfiguracje kompensują to zbieraniem doświadczeń równolegle z~wielu instancji środowiska. W~opisanym układzie ta zaleta nie mogła zostać wykorzystana. Obliczenia PPO wykonywano na procesorze, co przy niewielkich sieciach wielowarstwowych jest rozwiązaniem zalecanym przez autorów biblioteki Stable-Baselines3, natomiast SAC korzystał z~karty graficznej.
+% TODO PPO: trening L1 (budżet 4M kroków).
+
+Polityki SAC trenowano od początku, osobno dla poziomów L1 i~L2 (tab.~\ref{tab:poziomy}), z~tą samą funkcją nagrody (podrozdział~\ref{subsec:nagroda}) oraz tym samym rozkładem stanów początkowych (podrozdział~\ref{subsec:starty}). Nie wykorzystywano wag wyuczonych na poziomie L1 jako punktu startowego dla L2, tak aby oba wyniki pochodziły z~jednej, niezmienionej procedury. Budżet uczenia ustalono z~góry na \num{600000} kroków dla L1 oraz \num{1500000} kroków dla L2, co odpowiadało odpowiednio ok.\ 3,7~h i~9,3~h czasu zegarowego. Na poziomie L3 nie prowadzono osobnego treningu -- polityka wyuczona na L2 była na nim oceniana bez dodatkowego uczenia (z~ang. \textit{zero-shot}), co opisano w~podrozdziale~\ref{sec:protokol-ewaluacji}.
+
+Każdy trening uruchamiano z~ziarnem generatora liczb losowych równym~0, które określało zarówno inicjalizację sieci, jak i~sekwencję losowanych scen treningowych. Ewaluację prowadzono na scenach wygenerowanych z~innego ziarna (1000), dzięki czemu polityki oceniano na konfiguracjach niewidzianych w~trakcie uczenia, a~wszystkie metody -- na identycznym zestawie scen. Dla każdej konfiguracji przeprowadzono jeden trening, co stanowi ograniczenie tej pracy: uzyskane wyniki nie pozwalają ocenić zmienności między niezależnymi przebiegami uczenia.
+
+W~trakcie uczenia zapisywano przebieg każdego epizodu treningowego: zwrot, długość, osiągnięcie sukcesu oraz rodzaj stanu początkowego. Wagi modelu zapisywano co \num{20000} kroków, a~punkt umożliwiający wznowienie przerwanego treningu -- co \num{10000} kroków. Mechanizm ten wykorzystano przy uczeniu na poziomie L2, które wznawiano dwukrotnie.
+% TODO: potwierdx, czy runy L1/L2 logowały do TensorBoard (flaga --tensorboard) 
+Statystyki zbierane w~trakcie uczenia służyły wyłącznie do monitorowania jego przebiegu. Akcje są w~tym czasie próbkowane z~polityki stochastycznej, a~wagi zmieniają się między kolejnymi epizodami, co sprawia, że odsetek sukcesów w~trakcie treningu może znacząco odbiegać od skuteczności polityki deterministycznej. Wszystkie raportowane wyniki pochodzą z~osobnej ewaluacji deterministycznej modelu zapisanego po wyczerpaniu budżetu kroków. Nie wybierano najlepszego spośród zapisanych punktów kontrolnych, aby nie zawyżać wyniku przez selekcję na zbiorze testowym.
+
+\subsection{Konfiguracja SAC}
+\label{subsec:sac-config}
+Do uczenia wykorzystano implementację algorytmu SAC z~biblioteki Stable-Baselines3. Wartości hiperparametrów (tab.~\ref{tab:sac-hiperparametry}) przyjęto zgodnie z~konfiguracją zaproponowaną przez autorów algorytmu~\cite{haarnoja2018apps}, która jest zarazem konfiguracją domyślną biblioteki. Hiperparametrów nie dostrajano. Te same wartości zastosowano na obu poziomach trudności, a~trudności napotkane w~trakcie uczenia rozwiązywano przez modyfikację funkcji nagrody (podrozdział~\ref{subsec:nagroda}) i~rozkładu stanów początkowych (podrozdział~\ref{subsec:starty}).
+
+Aktor i~oba krytyki są sieciami wielowarstwowymi z~dwiema warstwami ukrytymi po 256~neuronów i~funkcją aktywacji ReLU. Wejściem aktora jest wektor obserwacji (podrozdział~\ref{subsec:obserwacje}), a~wyjściem -- parametry rozkładu normalnego, z~którego próbka przekształcana jest funkcją $\tanh$ do przedziału $[-1, 1]$ odpowiadającego znormalizowanej przestrzeni akcji. Krytyki przyjmują dodatkowo akcję i~zwracają oszacowanie funkcji wartości akcji. Do wyznaczania celu uczenia wykorzystuje się minimum z~ich oszacowań~(\ref{eq:sac-target}), a~parametry sieci docelowych aktualizowane są metodą średniej ruchomej ze współczynnikiem $\tau$.
+
+Współczynnik temperatury $\alpha$ dobierany był automatycznie w~trakcie uczenia, tak aby entropia polityki dążyła do wartości docelowej $\bar{\mathcal{H}} = -\dim(\mathcal{A}) = -4$. Przez pierwsze \num{1000} kroków akcje losowano z~rozkładu jednostajnego w~przestrzeni akcji, co pozwalało zapełnić bufor doświadczeń przed rozpoczęciem aktualizacji sieci. Następnie po każdym kroku środowiska wykonywano jedną aktualizację gradientową. Bufor doświadczeń o~pojemności \num{1000000} przejść mieścił cały przebieg uczenia na poziomie L1, natomiast na poziomie L2 po jego zapełnieniu najstarsze przejścia były zastępowane nowymi. Przy wznawianiu treningu odtwarzano zarówno wagi sieci, jak i~zawartość bufora, bez której wznowienie algorytmu \textit{off-policy} oznaczałoby utratę zgromadzonych doświadczeń.
+
+W~trakcie ewaluacji polityka działała deterministycznie: zamiast próbkowania z~rozkładu wykorzystywano jego wartość oczekiwaną przekształconą funkcją $\tanh$.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Hiperparametry algorytmu SAC}
+    \label{tab:sac-hiperparametry}
+    \begin{tabular}{lc}
+        \toprule
+        Hiperparametr & Wartość \\
+        \midrule
+        Architektura aktora i~krytyków & $2 \times 256$, ReLU \\
+        Liczba krytyków & 2 \\
+        Optymalizator & Adam \\
+        Współczynnik uczenia & $3 \cdot 10^{-4}$ \\
+        Rozmiar minipaczki & 256 \\
+        Pojemność bufora doświadczeń & \num{1000000} \\
+        Współczynnik dyskontowania $\gamma$ & 0,99 \\
+        Współczynnik aktualizacji sieci docelowych $\tau$ & 0,005 \\
+        Temperatura $\alpha$ & automatyczna, start 1,0 \\
+        Docelowa entropia $\bar{\mathcal{H}}$ & $-4$ \\
+        Liczba kroków z~losowymi akcjami & \num{1000} \\
+        Aktualizacje gradientowe na krok środowiska & 1 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Konfiguracja PPO}
+\label{subsec:ppo-config}
+
+\section{Uczenie z demonstracji}
+\label{sec:dp-config}
+Diffusion Policy jest metodą klonowania zachowania (podrozdział~\ref{sec:imitation-learning}): polityka uczona jest w~sposób nadzorowany na parach obserwacja--akcja z~demonstracji, bez funkcji nagrody i~bez interakcji ze środowiskiem w~trakcie uczenia. Symulator wykorzystywany jest jedynie do zebrania demonstracji oraz do ewaluacji. Demonstracje zebrano za pomocą eksperta programowego (podrozdział~\ref{subsec:ekspert}). W~odróżnieniu od teleoperacji ekspert generuje akcje bezpośrednio w~przestrzeni akcji wspólnej dla wszystkich metod, a~zbieranie demonstracji jest tanie i~powtarzalne. Pozwala to również celowo kształtować zawartość zbioru, np. o~demonstracje korygujące. Ceną jest mniejsza różnorodność demonstracji w~porównaniu z~demonstracjami ludzkimi. Model korzysta z~tej samej obserwacji i~przestrzeni akcji co polityki RL (podrozdział~\ref{sec:akcja_obs}) -- w~wariancie bez obrazu, opisanym przez autorów metody~\cite{chi2023diffusionpolicy} -- dzięki czemu różnice w~wynikach wynikają z~metody uczenia, a~nie z~dostępnej informacji.
+
+\subsection{Ekspert programowy i~zbiór demonstracji}
+\label{subsec:ekspert}
+Ekspert programowy jest automatem skończonym o~ośmiu fazach, wykonywanych kolejno od podejścia nad kostkę do jej odłożenia na stole docelowym (tabela~\ref{tab:fazy-eksperta}). Każda faza wyznacza pozycję docelową oraz stan chwytaka, a~akcja eksperta jest błędem pozycji przeskalowanym przez maksymalne przemieszczenie na krok i~obciętym do przedziału $[-1, 1]$ -- ekspert działa więc w~tej samej przestrzeni akcji i~przez ten sam tor sterowania co uczone polityki. Przejście do kolejnej fazy następuje po osiągnięciu celu z~dokładnością 1~cm lub, w~fazach zamykania i~otwierania chwytaka, po upływie ustalonej liczby kroków. Każda faza ma budżet kroków, jego przekroczenie oznacza niepowodzenie eksperta, a~do zbioru demonstracji trafiają wyłącznie epizody zakończone sukcesem.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Fazy eksperta programowego; $z_h$ -- wysokość przelotowa chwytaka, $e$ -- błąd pozycji względem celu fazy}    \label{tab:fazy-eksperta}
+    \begin{tabularx}{\textwidth}{l X c X c}
+        \toprule
+        Faza & Cel ruchu & Chwytak & Warunek przejścia & Budżet \\
+        \midrule
+        \texttt{APPROACH} & nad kostkę, wysokość $z_h$ & otwarty & $e < \SI{1}{cm}$ & 45 \\
+        \texttt{DESCEND} &  do środka kostki & otwarty & $e < \SI{1}{cm}$ & 18 \\
+        \texttt{CLOSE} & brak ruchu & zamykany & 8 kroków & 10 \\
+        \texttt{LIFT} & pionowo na $z_h$ & zamknięty & $e < \SI{1}{cm}$, kostka uniesiona & 18 \\
+        \texttt{TRANSPORT} & kostka nad cel na $z_h$ & zamknięty & $e < \SI{1}{cm}$ & 75 \\
+        \texttt{PLACE} & kostka w punkcie celu & zamknięty & $e < \SI{1}{cm}$ & 16 \\
+        \texttt{RELEASE} & brak ruchu & otwierany & 8 kroków & 10 \\
+        \texttt{SETTLE} & brak ruchu & otwarty & do końca epizodu & - \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Na poziomie L3 (tabela~\ref{tab:poziomy}) ekspert przeplanowuje ruch w~reakcji na zaburzenia, wracając do jednej z~wcześniejszych faz. Przy zaburzeniu \texttt{displace}, jeżeli w~fazie \texttt{DESCEND} odległość kostki od chwytaka w~płaszczyźnie poziomej przekroczy \SI{3}{cm}, ekspert wraca do fazy \texttt{APPROACH}, ponownie ustawia się nad kostką i~opuszcza chwytak pionowo. Bez tego mechanizmu ekspert zjeżdżał ukośnie w~stronę przesuniętej kostki i~przekraczał budżet fazy \texttt{DESCEND} -- skuteczność wynosiła 17/40 epizodów, a~po jego wprowadzeniu 40/40 na tych samych scenach. Przy zaburzeniu \texttt{goal switch}, jeżeli w~fazie \texttt{TRANSPORT} lub \texttt{PLACE} położenie celu zmieni się o~więcej niż \SI{5}{cm}, ekspert wraca do fazy \texttt{TRANSPORT} z~budżetem zwiększonym do 120 kroków, wystarczającym na przeniesienie kostki na przeciwny stół. Skuteczność eksperta wzrosła w~tym przypadku z~37/40 do 40/40 epizodów.
+
+Ekspert w~fazie \texttt{PLACE} prowadzi kostkę bezpośrednio do celu i~otwiera chwytak dopiero przy błędzie pozycji mniejszym niż \SI{1}{cm} -- w~zebranych demonstracjach mediana błędu w~chwili zwolnienia wynosi \SI{0.4}{mm}, a~maksimum \SI{4.6}{mm}. Zbiór nie zawiera zatem stanów, w~których kostka znajduje się przy blacie w~odległości kilku centymetrów od celu, a~polityka, która znajdzie się w~takim stanie, nie ma z~czego nauczyć się poprawki. Jest to przejaw problemu przesunięcia rozkładu stanów w~klonowaniu zachowania~\cite{ross2011dagger}. Standardowym sposobem uzupełnienia danych o~stany spoza nominalnej trajektorii jest wstrzykiwanie szumu do akcji wykonywanych podczas zbierania demonstracji~\cite{laskey2017dart}. W~rozważanym zadaniu jest to jednak nieskuteczne: ekspert o~charakterze regulatora proporcjonalnego przy częstotliwości \SI{20}{Hz} niweluje zaburzenie w~kolejnym kroku, więc stan oddalony od celu o~kilka centymetrów nie powstaje, a~ponadto zaszumione wykonanie zaburza spójność sekwencji akcji, których uczy się Diffusion Policy. Zamiast tego zastosowano demonstracje korygujące z~celowo wprowadzonym błędem. W~wybranej części epizodów ekspert w~fazie \texttt{PLACE} stawia kostkę w~punkcie przesuniętym względem celu o~\SIrange{3}{6}{cm} w~losowym kierunku, a~następnie wykonuje poprawkę: unosi kostkę pionowo o~\SI{3}{cm}, aby nie przesuwać jej po blacie, przenosi ją nad cel, opuszcza i~dopiero wtedy przechodzi do fazy \texttt{RELEASE}. Na poprawkę przeznaczono budżet 30 kroków. Akcje prowadzące kostkę do błędnego punktu są oznaczane jako nieważne i~okna uczące, w~których taka akcja występuje w~bieżącym lub późniejszym kroku, są pomijane podczas uczenia. Model uczy się w~ten sposób wyłącznie poprawki, a~nie celowego błędu. Nieważne akcje mogą natomiast występować w~przeszłej części okna, ponieważ zostały rzeczywiście wykonane, a~ich odrzucenie usuwałoby z~danych początek poprawki. Demonstracje korygujące zmieniają wyłącznie zbiór uczący Diffusion Policy -- ekspert, środowisko, przestrzeń akcji i~kryterium sukcesu pozostają takie same jak dla pozostałych metod.
+
+\newpage
+\subsection{Konfiguracja modelu Diffusion Policy}
+\label{subsec:dp-config}
+W implementacji Diffusion Policy zastosowano wariant splotowy, oparty na architekturze U-Net 1D z~modulacją FiLM (podrozdział~\ref{subsec:diffusion-policy}). Autorzy metody~\cite{chi2023diffusionpolicy} zalecają go jako punkt wyjścia, ponieważ wymaga mniej strojenia hiperparametrów niż wariant oparty na architekturze transformera. Model uczono od zera, bez wstępnie wytrenowanych wag. Warunkiem sieci odszumiającej jest wektor stanu, a~nie obraz, dlatego enkoder wizyjny nie jest potrzebny.
+
+Głównym sygnałem przetwarzanym przez sieć (rysunek~\ref{fig:dp-unet}) jest zaszumiona sekwencja akcji $x_k$ o~wymiarze $T_p \times 4 = 16 \times 4$. Sieć uczy się przewidywać szum dodany do sekwencji z~demonstracji, którego poziom określa wylosowany krok dyfuzji~$k$ (równanie~\eqref{eq:ddpm-loss}); wyjściem sieci jest więc przewidywany szum $\hat{\varepsilon}$ o~tym samym wymiarze. Sekwencja przechodzi przez trzy poziomy U-Netu, na których długość sekwencji jest kolejno skracana z~16 do 4 kroków, a~następnie odtwarzana. Informację o~bieżącej sytuacji dostarcza wektor warunkujący~$c$. Powstaje on przez konkatenację dwóch wektorów. Pierwszym jest reprezentacja kroku~$k$, uzyskana przez osadzenie sinusoidalne (z~ang. \textit{sinusoidal embedding}) przetworzone następnie przez perceptron wielowarstwowy do wymiaru 256. Drugim są dwie kolejne obserwacje $o_{t-1}$ i~$o_t$, spłaszczone do wektora o~wymiarze $2 \times 17 = 34$. Wektor~$c$ o~wymiarze 290 trafia do każdego bloku rezydualnego przez modulację FiLM: na jego podstawie wyznaczane są skala~$\gamma$ i~przesunięcie~$\beta$ cech każdego kanału.
+
+\begin{figure}[htbp]
+    \centering
+    \input{utils/dp_unet}
+    \caption{Sieć odszumiająca Diffusion Policy (U-Net 1D z~modulacją FiLM). Każdy biały blok składa się z~dwóch warunkowych bloków rezydualnych; liczby oznaczają liczbę kanałów oraz długość sekwencji $T$}
+    \label{fig:dp-unet}
+\end{figure}
+
+Sposób wykorzystania sieci w~pętli sterowania określają trzy horyzonty opisane w~podrozdziale~\ref{subsec:diffusion-policy}. W~niniejszej pracy przyjęto $T_o = 2$, $T_p = 16$ oraz $T_a = 8$, co przy częstotliwości sterowania \SI{20}{Hz} oznacza, że model planuje ruch na \SI{0.8}{s} naprzód, a~wykonywana jest pierwsza połowa planu, czyli \SI{0.4}{s}. Dwie kolejne obserwacje niosą informację o~kierunku ruchu i~tempie zmian stanu, natomiast planowanie na horyzoncie dłuższym niż wykonywany sprawia, że początkowe akcję uwzględniają dalszy przebieg ruchu. W~implementacji okno $T_p$ akcji rozpoczyna się w~kroku $t-1$, razem z~historią obserwacji. Akcja $a_{t-1}$ została już wykonana, więc jej predykcja jest pomijana, a~wykonywane są akcję od $a_t$ do $a_{t+7}$. W~trakcie uczenia obecności akcji $a_{t-1}$ w~sekwencji docelowej wiąże jednak planowany ruch z~ruchem już wykonanym, co sprzyja ciągłości kolejnych planów.
+
+Do uczenia modelu zastosowano proces dyfuzji DDPM z~$K = 100$ krokami i~kosinusowym harmonogramem wariancji, zgodnie z~konfiguracją autorów metody~\cite{chi2023diffusionpolicy}. Sieć przewiduje szum dodany do sekwencji akcji (równanie~\eqref{eq:ddpm-loss}), a~wygenerowana sekwencja jest obcinana do przedziału $[-1, 1]$, odpowiadającego zakresowi przestrzeni akcji. Ze względu na koszt obliczeniowy generowania próbek metodą DDPM w~trakcie działania polityki wykorzystano metodę DDIM z~10 krokami (podrozdział~\ref{sec:ddpm}). Korzysta ona z~tej samej wyuczonej sieci i~tego samego harmonogramu wariancji, a~wymaga dziesięciokrotnie mniej wywołań sieci. Obserwacje i~akcje są znormalizowane do przedziału $[-1, 1]$ już na poziomie środowiska (podrozdział~\ref{subsec:obserwacje}), dlatego nie stosowano dodatkowej normalizacji danych. Model odpytywany jest co $T_a$ kroków, a~wyznaczenie sekwencji akcji odbywa się synchronicznie z~pętlą sterowania, bez wstrzymywania symulacji. Wpływ czasu inferencji na przebieg epizodów omówiono w~rozdziale~\ref{chap:fifth}.

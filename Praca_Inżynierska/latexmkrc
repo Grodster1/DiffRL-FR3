@@ -1,0 +1,8 @@
+# Konfiguracja latexmk dla pracy inżynierskiej.
+# mgr.cls ładuje fontspec (EB Garamond z ./fonts) -> wymagany XeLaTeX (pdflatex nie zadziała).
+$pdf_mode = 5;          # 5 = XeLaTeX -> xdvipdfmx
+$bibtex_use = 2;        # uruchamiaj BibTeX gdy trzeba; przy czyszczeniu usuwaj też .bbl
+$xelatex = 'xelatex -synctex=1 -interaction=nonstopmode -file-line-error %O %S';
+$max_repeat = 5;
+@default_files = ('main.tex');
+$clean_ext = 'synctex.gz synctex.gz(busy) run.xml bbl xdv';

@@ -1,0 +1,56 @@
+% Schemat sieci odszumiającej Diffusion Policy (ConditionalUnet1D, franka_diffusion/model.py)
+% Każdy blok = 2 warunkowe bloki rezydualne (splot 1D, jądro 3, GroupNorm 8, Mish, FiLM).
+% Wymaga: \usetikzlibrary{positioning,arrows.meta,fit}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    blok/.style={draw, rounded corners=3pt, thick, minimum width=1.9cm, minimum height=0.95cm,
+                 align=center, font=\small, fill=white},
+    wej/.style={draw, rounded corners=3pt, thick, fill=gray!10, minimum height=0.95cm,
+                align=center, font=\small},
+    strz/.style={-{Stealth[length=2.2mm]}, thick},
+    skip/.style={-{Stealth[length=2.2mm]}, thick, dashed, gray!70!black},
+    film/.style={-{Stealth[length=1.8mm]}, densely dotted, thick, gray!70!black},
+    etyk/.style={font=\footnotesize, inner sep=2pt, align=center}
+  ]
+  % --- U-Net: ścieżka zstępująca, część środkowa, ścieżka wstępująca
+  \node[blok] (d1)  at ( 0.0, 0.0) {$4\to256$\\$T{=}16$};
+  \node[blok] (d2)  at ( 2.3,-1.5) {$256\to512$\\$T{=}8$};
+  \node[blok] (d3)  at ( 4.6,-3.0) {$512\to1024$\\$T{=}4$};
+  \node[blok] (m)   at ( 6.9,-4.5) {$1024$\\$T{=}4$};
+  \node[blok] (u1)  at ( 9.2,-3.0) {$2048\to512$\\$T{=}4$};
+  \node[blok] (u2)  at (11.5,-1.5) {$1024\to256$\\$T{=}8$};
+  \node[blok, fill=gray!10] (out) at (13.8, 0.0) {splot $1\times1$\\$256\to4$};
+
+  % --- wejście i wyjście sieci
+  \node[wej] (xk)  at ( 0.0, 1.9) {zaszumione akcje $x_k$\\$T_p\times4 = 16\times4$};
+  \node[wej] (eps) at (13.8, 1.9) {przewidywany szum $\hat{\varepsilon}$\\$16\times4$};
+  \draw[strz] (xk) -- (d1);
+  \draw[strz] (out) -- (eps);
+
+  % --- przepływ przez U-Net
+  \draw[strz] (d1) -- node[etyk, below left]  {$\downarrow2$} (d2);
+  \draw[strz] (d2) -- node[etyk, below left]  {$\downarrow2$} (d3);
+  \draw[strz] (d3) -- (m);
+  \draw[strz] (m)  -- (u1);
+  \draw[strz] (u1) -- node[etyk, below right] {$\uparrow2$} (u2);
+  \draw[strz] (u2) -- node[etyk, below right] {$\uparrow2$} (out);
+
+  % --- połączenia skrótowe (konkatenacja kanałów)
+  \draw[skip] (d3) -- node[etyk, above] {konkatenacja} (u1);
+  \draw[skip] (d2) -- node[etyk, above] {konkatenacja} (u2);
+
+  % --- wektor warunkujący
+  \node[wej] (obs) at (-3.6,-1.5) {obserwacje $o_{t-1}, o_t$\\$2\times17 \to 34$};
+  \node[wej] (k)   at (-3.6,-3.4) {krok dyfuzji $k$\\osadzenie + MLP: $256$};
+  \node[wej] (c)   at (-3.6,-5.6) {wektor warunkujący $c$\\$256+34 = 290$};
+  \draw[strz] (k) -- (c);
+  \draw[strz] (obs.west) -- ++(-0.35,0) |- (c.west);
+
+  % --- FiLM: c moduluje każdy blok rezydualny
+  \draw[thick, densely dotted, gray!70!black] (c.east) -- (u2 |- c.east);
+  \foreach \b in {d1,d2,d3,m,u1,u2}
+    \draw[film] (\b |- c.east) -- (\b.south);
+  \node[etyk, anchor=north, gray!40!black] at (5.75,-5.75)
+       {FiLM: z~$c$ wyznaczane są skala $\gamma$ i~przesunięcie $\beta$ w~każdym bloku rezydualnym};
+\end{tikzpicture}%
+}

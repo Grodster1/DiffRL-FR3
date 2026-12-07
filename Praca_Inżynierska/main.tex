@@ -1,0 +1,138 @@
+\documentclass[printmode,mgr,pl,eng]{mgr}
+%opcje klasy dokumentu mgr.cls zostały opisane w dołączonej instrukcji, patrz plik <manual.pdf>
+
+%poniżej deklaracje użycia pakietów, usunąć to co jest niepotrzebne
+\usepackage{polski}       %przydatne podczas składania dokumentów w
+%j. polskim 
+%\usepackage[polish]{babel} %alternatywnie do pakietu
+%polski, wybrać jeden z nich
+
+
+%pakiety do grafiki
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{psfrag}
+%dodatkowe do diagramów
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}, range-phrase={--}, range-units=single}
+
+%pakiety dodające dużo dodatkowych poleceń matematycznych
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{dsfont}
+
+%pakiety wspomagające i poprawiające składanie tabel
+\usepackage{supertabular}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{hhline}
+
+%pakiet do hyperref
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue, unicode]{hyperref}
+
+%pakiet wypisujący na marginesie etykiety równań i rysunków
+%zdefiniowanych przez \label{}, chcąc wygenerować finalną wersję
+%dokumentu wystarczy usunąć poniższą linię
+%\usepackage{showlabels}
+
+%definicje własnych poleceń
+\newcommand{\R}{I\!\!R} %symbol liczb rzeczywistych, działa tylko w
+                        %trybie matematycznym
+\newtheorem{theorem}{Twierdzenie}[section] %nowe otoczenie do
+                                           %składania twierdzeń
+
+%dane do złożenia strony tytułowej
+\title{Porównanie uczenia ze wzmocnieniem i polityki dyfuzyjnej w generowaniu trajektorii manipulatora} %Title of the dissertation (copied from USOS-APD)
+\author{Wiktor Wszędybył}
+\supervisor{dr inż. Wojciech Domski}
+
+
+%\date{2008} %standardowo u dołu strony tytułowej umieszczany jest
+%bieżący rok, to polecenie pozwala wstawić dowolny rok
+
+%Poniżej definiuje się kierunek i specjalność
+\field{Automatyka i Robotyka (AIR)}
+\specialisation{Robotyka (ARR)}
+
+%tutaj zaczyna się właściwa treść dokumentu
+\begin{document}
+\bibliographystyle{plabbrv} % plabbrv tylko gdy używamy BibTeXa, ustawia polski
+                            %styl bibliografii
+
+\maketitle %polecenie generujące stronę tytułową 
+
+%Poniżej wymagane przez wydział streszczenia w języku polskim i angielskim oraz listy słów kluczowych
+\cleardoublepage
+\begin{streszczenie}
+    Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Nam
+neque. Morbi interdum. Sed nibh nunc, imperdiet non, malesuada
+blandit, tempor vel, odio. Aenean in leo ut nulla tempor
+blandit. Praesent bibendum. Praesent varius imperdiet dolor. Etiam
+urna eros, lacinia at, scelerisque quis, fringilla vel, lectus. Ut sit
+amet dui ac pede lobortis varius. Integer mattis, neque non ornare
+consequat, libero tellus luctus elit, a tempor pede massa nec
+orci. Aenean ante lacus, feugiat in, lacinia sit amet, lobortis at,
+leo. Class aptent taciti sociosqu ad litora torquent per conubia
+nostra, per inceptos hymenaeos. Morbi ac ipsum eget est rutrum
+porttitor. Duis sapien. Sed vel quam. Nullam volutpat facilisis magna.
+\end{streszczenie}
+
+\kluczowe{Słowo pierwsze, Drugie słowo kluczowe, Lorem ipsum, Tyle wystarczy}
+
+\begin{abstract}
+    Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Nam
+neque. Morbi interdum. Sed nibh nunc, imperdiet non, malesuada
+blandit, tempor vel, odio. Aenean in leo ut nulla tempor
+blandit. Praesent bibendum. Praesent varius imperdiet dolor. Etiam
+urna eros, lacinia at, scelerisque quis, fringilla vel, lectus. Ut sit
+amet dui ac pede lobortis varius. Integer mattis, neque non ornare
+consequat, libero tellus luctus elit, a tempor pede massa nec
+orci. Aenean ante lacus, feugiat in, lacinia sit amet, lobortis at,
+leo. Class aptent taciti sociosqu ad litora torquent per conubia
+nostra, per inceptos hymenaeos. Morbi ac ipsum eget est rutrum
+porttitor. Duis sapien. Sed vel quam. Nullam volutpat facilisis magna.
+\end{abstract}
+
+\keywords{First keyword, Second keyword, Lorem ipsum, Enough keywords}
+
+\dedication{6cm}{To jest przykładowa treść opcjonalnej dedykacji,
+  należy ją zmienić lub usunąć w całości polecenie
+  \texttt{$\backslash$dedication}}
+
+\tableofcontents %spis treści
+
+%poniżej znajduje się przykładowa treść dalszej części dokumentu,
+%zainteresowanych zachęcam do rozszyfrowania frazy "Lorem ipsum" :)
+\include{chapters/01_wstep}
+
+\include{chapters/02_wprowadzenie}
+
+\include{chapters/03_srodowisko_symulacyjne_i_tor_sterowania}
+
+\include{chapters/04_uczenie_polityk}
+
+\include{chapters/05_badania_eksperymentalne}
+
+\include{chapters/06_podsumowanie}
+
+\appendix
+
+
+\addcontentsline{toc}{chapter}{Bibilografia} %utworzenie w
+                                             %spisie treści pozycji
+                                             %Bibliografia
+
+\bibliography{bibliografia} % wstawia bibliografię korzystając z pliku
+                            % bibliografia.bib - dotyczy BibTeXa,
+                            % jeżeli nie korzystamy z BibTeXa należy
+                            % użyć otoczenia thebibliography
+
+%opcjonalnie może się tu pojawić spis rysunków i tabel
+% \listoffigures
+% \listoftables
+\end{document}
+

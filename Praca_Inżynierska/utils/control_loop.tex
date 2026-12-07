@@ -1,0 +1,42 @@
+% Wymaga: \usetikzlibrary{positioning,arrows.meta,fit}
+\begin{tikzpicture}[
+    blok/.style={draw, rounded corners=3pt, thick, minimum width=3.3cm, inner xsep=6pt,
+                 minimum height=1.1cm, align=center, font=\small, fill=white},
+    strz/.style={-{Stealth[length=2.2mm]}, thick},
+    etyk/.style={font=\footnotesize, inner sep=1.5pt, align=center},
+    grupa/.style={draw, dashed, rounded corners=5pt, inner sep=7pt, gray},
+    gtyt/.style={font=\footnotesize\itshape, gray}
+  ]
+  % --- wiersz górny
+  \node[blok] (pol) at (0,0) {Polityka\\{\footnotesize SAC / PPO / DP}};
+  \node[blok] (env) at (7.6,0) {Interfejs Gymnasium\\{\footnotesize (most ROS~2)}};
+
+  % --- wspólny tor sterowania
+  \node[blok] (ik)   at (8.4,-2.9) {Kinematyka odwrotna\\{\footnotesize DLS, Pinocchio}};
+  \node[blok] (jtc)  at (8.4,-5.2) {Kontroler trajektorii\\{\footnotesize JTC, \texttt{ros2\_control}}};
+  \node[blok] (grip) at (3.9,-5.2) {Sterowanie\\chwytakiem};
+
+  % --- symulator
+  \node[blok, minimum width=8.0cm] (sim) at (6.15,-7.4)
+       {Symulator Gazebo Harmonic\\{\footnotesize robot Franka FR3, chwytak, scena zadania}};
+
+  % --- polityka <-> interfejs
+  \draw[strz] ([yshift=2.5mm]pol.east) -- node[etyk, above] {akcja $a_t$} ([yshift=2.5mm]env.west);
+  \draw[strz] ([yshift=-2.5mm]env.west) -- node[etyk, below] {obserwacja $o_t$,\\nagroda $r_t$ (tylko RL)} ([yshift=-2.5mm]pol.east);
+
+  % --- interfejs -> tor sterowania
+  \draw[strz] (8.4,0 |- env.south) -- node[etyk, right=1pt] {$[\Delta x, \Delta y, \Delta z]^T$} (ik.north);
+  \draw[strz] (6.3,0 |- env.south) |- (3.9,-4.15) -- node[etyk, left=1pt] {$g$} (grip.north);
+  \draw[strz] (ik) -- node[etyk, right=1pt] {$q_d$} (jtc);
+
+  % --- tor sterowania -> symulator
+  \draw[strz] (jtc.south) -- (8.4,0 |- sim.north);
+  \draw[strz] (grip.south) -- (3.9,0 |- sim.north);
+
+  % --- symulator -> interfejs (sprzężenie zwrotne)
+  \draw[strz] (sim.east) -- (10.9,-7.4) |- node[etyk, pos=0.25, right=1pt] {stan robota\\i obiektu} (env.east);
+
+  % --- grupa wspólnego toru sterowania (bez wypełnienia, rysowana po blokach)
+  \node[grupa, fit=(ik)(jtc)(grip)] (tor) {};
+  \node[gtyt, anchor=north west] at ([xshift=2pt,yshift=-2pt]tor.north west) {wspólny tor sterowania};
+\end{tikzpicture}

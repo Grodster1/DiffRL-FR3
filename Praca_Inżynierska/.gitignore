@@ -1,0 +1,18 @@
+# Pliki pośrednie LaTeX-a
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.xdv
+*.synctex.gz
+*.synctex(busy)
+*.run.xml
+*.bcf
+# Wynikowy PDF (usuń tę linię, jeśli chcesz go wersjonować)
+/main.pdf

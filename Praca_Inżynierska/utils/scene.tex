@@ -1,0 +1,101 @@
+\begin{tikzpicture}[
+    % układ bazy robota: x robota -> w górę rysunku, y robota -> w lewo, 1 m = 9 cm
+    x={(0cm,9cm)}, y={(-9cm,0cm)},
+    font=\small,
+    table/.style  ={draw=black!70, fill=white, line width=0.8pt},
+    goal/.style   ={draw=black!70, fill=white, line width=0.8pt},
+    region/.style ={draw=red!70!black, dashed, fill=red!6},
+    cube/.style   ={draw=black, fill=red!75!black},
+    tol/.style    ={draw=black!65, dashed},
+    tolfill/.style={fill=black!40, fill opacity=0.15},
+    dim/.style    ={{Latex[length=1.8mm]}-{Latex[length=1.8mm]}, thin, black!75},
+    ext/.style    ={thin, black!35},
+    dimlbl/.style ={fill=white, inner sep=1.5pt, font=\footnotesize},
+    lbl/.style    ={font=\small\bfseries, text=black!80},
+]
+
+% ================= PARAMETRY SCENY [m] =================
+\def\tX{0.20}   \def\tD{0.60}   \def\tW{0.80}    % stół
+\def\sX{0.50}   \def\sD{0.20}   \def\sW{0.40}    % obszar losowania: środek x, wymiary x, y
+\def\cube{0.05}                                  % kostka
+\def\gY{0.525}  \def\gA{0.25}   \def\gGap{0.075} % cele: offset y, bok podstawy, odstęp od stołu
+\def\gR{0.05}                                    % SUCCESS_XY_TOL [m]
+\def\reach{0.855}                                % zasięg FR3
+% =======================================================
+\pgfmathsetmacro{\gX}{\tX-\gGap-\gA/2}           % środek celu w osi x
+
+% --- zasięg robota (tło, przednia półprzestrzeń) ---
+\begin{scope}[on background layer]
+  \draw[black!30, dash pattern=on 1pt off 2pt]
+       (0:\reach*9cm) arc[start angle=0, end angle=180, radius=\reach*9cm];
+\end{scope}
+\node[font=\footnotesize, text=black!45, rotate=-50]
+     at (40:\reach*9cm+3mm) {zasięg FR3 $\approx\SI{0.855}{m}$};
+
+% --- stół główny ---
+\draw[table] (\tX,{\tW/2}) rectangle ({\tX+\tD},{-\tW/2});
+\node[lbl, anchor=north] at ({\tX+\tD},0) [yshift=-1mm] {stół główny};
+
+% --- obszar losowania + kostka ---
+\draw[region] ({\sX-\sD/2},{\sW/2}) rectangle ({\sX+\sD/2},{-\sW/2});
+\node[font=\footnotesize, text=red!70!black, anchor=south]
+     at ({\sX+\sD/2},0) {obszar losowania};
+\draw[cube] ({\sX-\cube/2},{\cube/2}) rectangle ({\sX+\cube/2},{-\cube/2});
+
+% --- cele ---
+\foreach \s/\name in {1/lewy, -1/prawy}{
+  \draw[goal] ({\gX-\gA/2},{\s*\gY+\gA/2}) rectangle ({\gX+\gA/2},{\s*\gY-\gA/2});
+  \fill[tolfill] (\gX,{\s*\gY}) circle[radius=\gR*9cm];
+  \draw[tol] (\gX,{\s*\gY}) circle[radius=\gR*9cm];
+  \fill[black!80] (\gX,{\s*\gY}) circle[radius=1.2pt];
+  \node[lbl, anchor=north] at ({\gX+\gA/2},{\s*\gY}) [yshift=-1mm] {cel \name};
+}
+
+% --- podstawa robota i układ współrzędnych ---
+\fill[black!80] (0,0) circle[radius=0.035*9cm];
+\draw[-{Stealth[length=2.5mm]}, very thick, red!75!black]   (0,0) -- (0.15,0) node[above] {$x$};
+\draw[-{Stealth[length=2.5mm]}, very thick, green!50!black] (0,0) -- (0,0.15) node[left]  {$y$};
+\node[lbl, anchor=north] at (-0.04,0) {podstawa FR3};
+
+% ================= WYMIARY =================
+% szerokość stołu
+\draw[ext] ({\tX+\tD},{\tW/2}) -- ({\tX+\tD+0.10},{\tW/2});
+\draw[ext] ({\tX+\tD},{-\tW/2}) -- ({\tX+\tD+0.10},{-\tW/2});
+\draw[dim] ({\tX+\tD+0.08},{\tW/2}) -- ({\tX+\tD+0.08},{-\tW/2})
+     node[dimlbl, midway] {\SI{0.8}{m}};
+
+% głębokość stołu
+\pgfmathsetmacro{\dy}{-\tW/2-0.08}
+\draw[ext] ({\tX+\tD},{-\tW/2}) -- ({\tX+\tD},{\dy-0.02});
+\draw[ext] (\tX,{-\tW/2}) -- (\tX,{\dy-0.02});
+\draw[dim] (\tX,\dy) -- ({\tX+\tD},\dy) node[dimlbl, midway, rotate=90] {\SI{0.6}{m}};
+
+% odległość baza – stół
+\draw[ext] (\tX,0) -- (\tX,-0.14);
+\draw[ext] (0,-0.045) -- (0,-0.14);
+\draw[dim] (0,-0.12) -- (\tX,-0.12) node[dimlbl, midway, rotate=90] {\SI{0.2}{m}};
+
+% obszar losowania
+\draw[dim, red!70!black] ({\sX-\sD/2},{\sW/2+0.03}) -- ({\sX+\sD/2},{\sW/2+0.03})
+     node[dimlbl, fill=white, midway, rotate=90, text=red!70!black] {\SI{0.2}{m}};
+\draw[dim, red!70!black] ({\sX-\sD/2-0.03},{\sW/2}) -- ({\sX-\sD/2-0.03},{-\sW/2})
+     node[dimlbl, fill=white, midway, text=red!70!black] {\SI{0.4}{m}};
+
+% łańcuch wymiarów po lewej: bok celu | odstęp od stołu
+\pgfmathsetmacro{\cy}{\gY+\gA/2+0.06}
+\draw[ext] ({\gX-\gA/2},{\gY+\gA/2}) -- ({\gX-\gA/2},{\cy+0.02});
+\draw[ext] ({\gX+\gA/2},{\gY+\gA/2}) -- ({\gX+\gA/2},{\cy+0.02});
+\draw[ext] (\tX,{\tW/2})             -- (\tX,{\cy+0.02});
+\draw[dim] ({\gX-\gA/2},\cy) -- ({\gX+\gA/2},\cy) node[dimlbl, midway, rotate=90] {\SI{0.25}{m}};
+\draw[dim] ({\gX+\gA/2},\cy) -- (\tX,\cy);
+\node[dimlbl, anchor=east] at ({\gX+\gA/2+\gGap/2},{\cy+0.015}) {\SI{7.5}{cm}};
+
+% odległość celów od bazy
+\pgfmathsetmacro{\dx}{\gX-\gA/2-0.08}
+\foreach \s in {1,-1}{
+  \draw[ext] (\gX,{\s*\gY}) -- (\gX-\gA/2-0.10,{\s*\gY});
+  \draw[dim] (\dx,0) -- (\dx,{\s*\gY}) node[dimlbl, midway] {\SI{0.525}{m}};
+}
+\draw[ext] (-0.12,0) -- (\dx-0.02,0);
+
+\end{tikzpicture}

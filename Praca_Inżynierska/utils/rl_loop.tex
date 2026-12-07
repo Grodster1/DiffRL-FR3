@@ -1,0 +1,13 @@
+\begin{tikzpicture}[
+    blok/.style={draw, rounded corners=3pt, thick, minimum width=4.2cm,
+                 minimum height=1.3cm, align=center, font=\normalsize},
+    strz/.style={-{Stealth[length=2.6mm]}, thick},
+    etyk/.style={font=\small, fill=white, inner sep=2pt}
+  ]
+  \node[blok] (agent) {Agent\\[1pt]{\small polityka $\pi(a \mid s)$}};
+  \node[blok, below=2.2cm of agent] (env) {Środowisko\\[1pt]{\small dynamika $P(s' \mid s, a)$}};
+
+  \draw[strz] (agent.east) -- ++(1.8,0) |- node[etyk, pos=0.25, right] {akcja $a_t$} (env.east);
+  \draw[strz] ([yshift=-3mm]env.west) -- ++(-3.2,0) |- node[etyk, pos=0.25, left] {stan $s_{t+1}$} ([yshift=3mm]agent.west);
+  \draw[strz] ([yshift=3mm]env.west) -- ++(-1.3,0) |- node[etyk, pos=0.25, left] {nagroda $r_t$} ([yshift=-3mm]agent.west);
+\end{tikzpicture}

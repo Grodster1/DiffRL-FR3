@@ -1,0 +1,28 @@
+\chapter{Badania eksperymentalne}
+\label{chap:fifth}
+
+\section{Protokół ewaluacji}
+\label{sec:protokol-ewaluacji}
+
+\section{Wyniki uczenia ze wzmocnieniem}
+
+\section{Wyniki polityki dyfuzyjnej}
+
+% TODO: czas inferencji DP i jego wpływ na okres sterowania (z rozdz. 4 przeniesiono tu wszystkie liczby).
+%  - Pomiar: eval_dp (_timed_predict w franka_diffusion/eval.py), czas ścienny jednego predict_action
+%    (10 kroków DDIM) z torch.cuda.synchronize, RTX 4060; summary.json -> inference_latency.
+%  - Wyniki (średnia / p95 [ms]): L1 63,8/67,4; L2 62,5/67,1; L2->L3 displace 65,2/72,8;
+%    L2->L3 goal switch 62,8/67,8; L3 displace 63,4/71,3; L3 goal switch 62,1/70,5.
+%    Maksima 0,3-1,4 s to pojedyncze zapytania (prawdopodobnie rozgrzewka CUDA) -> podawać średnią i p95.
+%  - Inferencja synchroniczna, Gazebo w trybie free-run (bez pauzy) -> krok z zapytaniem trwa ok. 200 ms
+%    czasu symulacji. Średni okres sterowania (duration_s / length z episodes.jsonl):
+%    DP 68,9-75,1 ms vs SAC 50,3-50,9 ms.
+%  - Konsekwencje (opisać w Porównaniu metod):
+%    * skuteczność porównywalna - limit epizodu liczony w krokach, nie w czasie;
+%    * duration_s DP vs SAC nieporównywalne wprost -> porównywać liczbę kroków;
+%    * metryki płynności (joint_acc_sq_mean, joint_jerk_rms) liczone ze średniego dt -> dla DP przybliżone
+%      (7 kroków po ~50 ms + 1 krok ~200 ms);
+%    * ograniczenie / dalsze prace: na rzeczywistym robocie 63 ms > okres 50 ms -> inferencja
+%      asynchroniczna albo mniej kroków DDIM.
+
+\section{Porównanie metod}

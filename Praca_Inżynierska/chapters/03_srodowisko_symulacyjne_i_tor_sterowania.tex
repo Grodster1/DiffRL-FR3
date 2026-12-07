@@ -1,0 +1,252 @@
+\chapter{Środowisko symulacyjne i tor sterowania}
+\label{chap:third}
+W niniejszym rozdziale scharakteryzowano elementy wspólne dla wszystkich analizowanych metod: środowisko symulacyjne, scenę wraz z zadaniem przenoszenia obiektów oraz tor sterowania. Jego zadaniem jest przekształcenie akcji generowanych przez wyuczone polityki w ruch robota. Zastosowanie wspólnego środowiska i~toru sterowania sprawia, że różnice w~wynikach można przypisać samym metodom uczenia, a nie odmiennym warunkom ich działania. Schemat działania systemu przedstawiono na rysunku poniżej.
+\begin{figure}[htbp]
+    \centering
+    \input{utils/control_loop}
+    \caption{Schemat systemu: polityka, interfejs środowiska i~wspólny tor sterowania}
+    \label{fig:system}
+\end{figure}
+
+\section{Architektura oprogramowania}
+Środowisko symulacyjne zbudowano w~oparciu o~system ROS~2 dystrybucji Jazzy oraz symulator Gazebo Harmonic. W~kontekście symulatora rozważano również wykorzystanie środowiska NVIDIA Isaac Sim, które umożliwia równoległe uruchamianie wielu instancji symulacji na GPU. Jego wymagania sprzętowe~\cite{isaacsim_req} przekraczały jednak dostępne zasoby obliczeniowe -- platforma ta wymaga karty graficznej co najmniej klasy RTX~4080 z~16~GB pamięci VRAM, podczas gdy stanowisko badawcze wyposażono w~układ RTX~4060 z~8~GB pamięci. Wybór Gazebo umożliwił natomiast bezpośrednią integrację z~systemem ROS~2 oraz pakietem \texttt{ros2\_control}. 
+
+Oprogramowanie podzielono na cztery pakiety ROS~2, odpowiadające kolejnym warstwom systemu (tab.~\ref{tab:pakiety}). Pakiet \texttt{franka\_sim} odpowiada za symulację robota i~sceny, natomiast pakiet \texttt{franka\_task} stanowi warstwę wspólną dla wszystkich metod: zawiera środowisko w~standardzie Gymnasium, komunikację z~symulatorem, tor sterowania wraz z~kinematyką odwrotną~\ref{sec:tor-sterowania}, wyznaczanie obserwacji oraz eksperta programowego wykorzystywanego do zbierania demonstracji. Pakiety \texttt{franka\_rl} i~\texttt{franka\_diffusion}, zawierające odpowiednio implementację uczenia ze wzmocnieniem i~metody Diffusion Policy, korzystają wyłącznie z~warstwy wspólnej i~nie zależą od siebie nawzajem. Dzięki temu wszystkie porównywane polityki działają w~tym samym środowisku i~sterują robotem w~ten sam sposób. Wspólna jest również procedura ewaluacji: przebieg epizodu testowego, wyznaczanie skuteczności wraz z~przedziałem ufności Wilsona oraz agregacja metryk są zaimplementowane w~pakiecie \texttt{franka\_task}, a~skrypty ewaluacyjne poszczególnych metod jedynie z~nich korzystają.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Pakiety oprogramowania i~ich odpowiedzialność}
+    \label{tab:pakiety}
+    \begin{tabular}{lp{0.62\linewidth}}
+        \toprule
+        Pakiet & Zastosowanie \\
+        \midrule
+        \texttt{franka\_sim} & symulacja: model robota, świat Gazebo, konfiguracja kontrolerów \texttt{ros2\_control}, pliki launch \\
+        \texttt{franka\_task} & warstwa wspólna: środowisko Gymnasium, most ROS~2, kinematyka prosta i~odwrotna (DLS), obserwacje, zaburzenia, ekspert programowy, zbieranie demonstracji, ewaluacja \\
+        \texttt{franka\_rl} & uczenie i~ewaluacja polityk SAC i~PPO \\
+        \texttt{franka\_diffusion} & model, zbiór danych, uczenie i~ewaluacja Diffusion Policy \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Do implementacji algorytmu kinematyki odwrotnej zastosowano bibliotekę Pinocchio~\cite{carpentier2019pinocchio}, która udostępnia wydajne obliczenia kinematyki prostej oraz jakobianu geometrycznego~\eqref{eq:jakobian-manipulatora} bezpośrednio na podstawie modelu robota w~formacie URDF (\textit{Unified Robot Description Format}).
+
+Do stworzenia środowiska treningowego wykorzystano interfejs biblioteki Gymnasium z~przestrzenią akcji i~obserwacji opisaną w~sekcji~\ref{sec:akcja_obs}. Jego działanie opiera się na dwóch metodach:
+\begin{itemize}
+    \item \texttt{step(a)} -- przekazanie akcji $a$ do toru sterowania, odczekanie zadanego kroku czasowego symulacji, odczyt nowego stanu układu oraz wyznaczenie wektora obserwacji, wartości nagrody i~flag zakończenia epizodu (\texttt{terminated} -- stan terminalny, \texttt{truncated} -- osiągnięcie limitu kroków), 
+    \item \texttt{reset()} -- przywrócenie stanu początkowego robota oraz manipulowanego obiektu wraz z~inicjalizacją nowego epizodu.
+\end{itemize}
+Krok środowiska odpowiada $\Delta t = \SI{0,05}{s}$ czasu symulacji, co daje częstotliwość podejmowania decyzji przez politykę równą \SI{20}{Hz}. Długość epizodu ograniczono do 200~kroków (\SI{10}{s}), a~w~wariancie z~zaburzeniami do 300~kroków (\SI{15}{s}). Przekroczenie tego limitu kończy epizod z~flagą \texttt{truncated}. Ujednolicenie tej warstwy sprawia, że wszystkie analizowane podejścia -- zarówno algorytmy SAC i~PPO, jak i~ekspert programowy oraz metoda Diffusion Policy -- współpracują z~dokładnie tym samym środowiskiem symulacyjnym.
+
+Algorytmy SAC i PPO zrealizowano z~wykorzystaniem biblioteki Stable-Baselines3~\cite{raffin2021sb3}. Biblioteka ta udostępnia sprawdzone implementacje szerokiej gamy algorytmów uczenia ze wzmocnieniem i~charakteryzuje się pełną kompatybilnością ze standardem Gymnasium. W~ramach przygotowanego potoku treningowego wykorzystano również wbudowane mechanizmy wspomagające proces uczenia: automatyczną weryfikację poprawności środowiska, system wywołań zwrotnych (z~ang. \textit{callbacks}) do okresowej ewaluacji i~zapisu wag modelu oraz integrację z~narzędziem TensorBoard w~celu monitorowania przebiegu treningu.
+
+Implementację metody Diffusion Policy przygotowano w~oparciu o~framework PyTorch~\cite{paszke2019pytorch}, adaptując oficjalny kod źródłowy udostępniony przez autorów tej metody~\cite{chi2023diffusionpolicy, chi2023dprepo} do potrzeb opisanego środowiska symulacyjnego. Jako architekturę sieci odszumiającej przyjęto jednowymiarową sieć splotową U-Net~1D z~warunkowaniem FiLM, skonfigurowaną do pracy z~obserwacjami wektorowymi. Samodzielnie opracowano zbiór danych zbudowany z~demonstracji eksperta programowego, który został podzielony na okna o długości horyzontów $T_o$ i~$T_p$. Opracowano również warstwę wykonawczą, która łączy wyuczony model ze wspólnym środowiskiem Gymnasium, realizując sterowanie w~horyzoncie przesuwnym~\ref{subsec:diffusion-policy}. Harmonogramy szumu oraz procedury próbkowania DDPM i~DDIM zrealizowano z~wykorzystaniem biblioteki Diffusers. Wartości hiperparametrów przedstawiono w~podrozdziale~\ref{sec:dp-config}.
+
+Zestawienie wykorzystanego oprogramowania przedstawiono w~tab.~\ref{tab:oprogramowanie}.
+\begin{table}[htbp]
+    \centering
+    \caption{Wykorzystane oprogramowanie}
+    \label{tab:oprogramowanie}
+    \begin{tabular}{lll}
+        \toprule
+        Komponent & Wersja & Zastosowanie \\
+        \midrule
+        ROS~2 & Jazzy & komunikacja między modułami \\
+        Gazebo & Harmonic & symulacja fizyki \\
+        \texttt{ros2\_control} & 4.48.1 & sterowanie przegubami \\
+        Pinocchio & 4.1.0 & kinematyka i~jakobian \\
+        Gymnasium & 1.4.0 & interfejs środowiska uczenia \\
+        Stable-Baselines3 & 2.9.0 & implementacje SAC i~PPO \\
+        PyTorch & 2.14.1 & implementacja Diffusion Policy \\
+        Diffusers & 0.41.0 & harmonogramy szumu DDIM i~DDPM \\
+        Python & 3.12.3 & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+\section{Model robota i chwytaka}
+W~badaniach wykorzystano model siedmioosiowego manipulatora Franka Research~3 (FR3) wyposażonego w~dwupalcowy chwytak Franka Hand. Model kinematyczny i~geometryczny robota oraz chwytaka pozyskano z~oficjalnego repozytorium producenta~\cite{franka_description}, które udostępnia definicję struktury układu w~formacie URDF. W~podrozdziale omówiono właściwości modelu istotne dla zadania oraz modyfikacje wprowadzone na potrzeby symulacji w~Gazebo.
+
+Podstawę robota przytwierdzono do podłoża sztywnym złączem. Przeguby ramienia są sterowane przez interfejsy położeniowe pakietu \texttt{ros2\_control}, połączonego z~symulatorem za pomocą wtyczki \texttt{gz\_ros2\_control}. Jako konfigurację początkową przyjęto
+\begin{equation}
+    q_0 = \left[ 0,\; -\tfrac{\pi}{4},\; 0,\; -\tfrac{3\pi}{4},\;
+    0,\; \tfrac{\pi}{2},\; \tfrac{\pi}{4} \right]^T~\mathrm{rad},
+    \label{eq:q0}
+\end{equation}
+w~której chwytak jest skierowany pionowo w~dół nad przestrzenią roboczą (rys.~\ref{fig:fr3}). Orientacja chwytaka wyznaczona dla tej konfiguracji, $R_d = R(q_0)$, pozostaje stała przez cały epizod i~stanowi orientację zadaną w~błędzie pozy~\eqref{eq:blad-pozy}.
+
+W~opisie producenta palce chwytaka są sprzężone przegubem typu \texttt{mimic}, w~którym drugi palec powtarza ruch pierwszego. W~zastosowanej konfiguracji (Gazebo Harmonic z~silnikiem fizyki DART i~wtyczką \texttt{gz\_ros2\_control}) sprzężenie to nie jest obsługiwane. Rozważono również mechanizm \texttt{DetachableJoint}, przyczepiający obiekt do chwytaka sztywnym złączem. W~izolowanym świecie testowym działał on zgodnie z~oczekiwaniami, jednak po przyłączeniu obiektu do ogniwa ramienia sterowanego przez \texttt{gz\_ros2\_control} przyczepiony obiekt nie podążał za ruchem robota. Prawdopodobną przyczyną jest sposób realizacji poleceń położeniowych przez wtyczkę, z~pominięciem dodatkowych więzów nakładanych przez złącze. Niezależnie od problemów technicznych rozwiązanie to ma również wadę merytoryczną: chwyt nie wynikałby z~kontaktu i~tarcia, lecz z~warunku programowego. Ostatecznie zastosowano jawne sterowanie obydwoma palcami, przy czym każdy z~nich ma własny interfejs położeniowy \texttt{ros2\_control}. Oba otrzymują to samo zadane położenie wynikające z~polecenia chwytaka $g$, dzięki czemu utrzymanie obiektu w~chwytaku wynika wyłącznie z~fizycznego kontaktu. Sposób przekształcania polecenia $g$ na zadane położenie palców opisano w~podrozdziale~\ref{sec:tor-sterowania}.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{img/fr3_q0.png}\\
+        {\small (a)}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{img/fr3_q0_tf.png}\\
+        {\small (b)}
+    \end{minipage}
+    \caption{Model robota FR3 z~chwytakiem Franka Hand w~konfiguracji początkowej $q_0$~(model:~\cite{franka_description}): (a)~widok modelu, (b)~wybrane układy współrzędnych -- osie $x$, $y$, $z$ oznaczono odpowiednio kolorem czerwonym, zielonym i~niebieskim}
+    \label{fig:fr3}
+\end{figure}
+\newpage
+\section{Scena zadania i poziomy trudności}
+\label{subsec:scena}
+Zadanie polega na chwyceniu sześciennej kostki spoczywającej na stole roboczym, przeniesieniu jej i~odłożeniu w~wyznaczonym obszarze docelowym. Scenę zadania przedstawiono na rys.~\ref{fig:scena}.
+
+\begin{figure}[htbp]
+    \centering
+    \input{utils/scene}
+    \caption{Schemat sceny zadania (widok z~góry, układ współrzędnych podstawy robota). Szare okręgi oznaczają obszary tolerancji celów o~promieniu \SI{5}{cm}}    
+    \label{fig:scena}
+\end{figure}
+
+Epizod uznaje się za zakończony sukcesem, jeżeli kostka spoczywa w~obszarze docelowym, tzn. jej położenie w~płaszczyźnie stołu $p_{xy}$ spełnia warunek
+\begin{equation}
+    \left\lVert p_{xy} - g_{xy} \right\rVert \le \delta,
+    \qquad \delta = \SI{0.05}{m},
+    \label{eq:sukces}
+\end{equation}
+gdzie $g_{xy}$ oznacza środek obszaru docelowego, ponadto kostka nie jest trzymana przez chwytak i~leży na stole docelowym. Spełnienie tego warunku kończy epizod z~flagą \texttt{terminated}. Taką samą flagę otrzymuje epizod, w którym kostka została upuszczona poza stołem, natomiast w przypadku przekroczenia limitu kroków epizod otrzymuje flagę \texttt{truncated}.
+
+Zadanie obejmuje trzy poziomy trudności, różniące się sposobem wyznaczania położenia początkowego kostki i~celu oraz obecnością zaburzeń (tab.~\ref{tab:poziomy}):
+\begin{itemize}
+    \item Poziom L1 -- stanowi wariant podstawowy i~służy do weryfikacji, czy dana metoda jest w~stanie opanować bazową sekwencję manipulacyjną: chwyt -- przeniesienie -- odłożenie,
+    \item Poziom L2 -- wprowadza losową pozycję początkową kostki oraz losowy wybór obszaru docelowego (lewy lub prawy), co pozwala ocenić zdolność polityki do generalizacji przestrzennej oraz radzenia sobie z~wielomodalnością decyzyjną,
+    \item Poziom L3 -- rozszerza scenariusz L2 o~dynamiczne zaburzenia w~trakcie trwania epizodu: zmianę obszaru docelowego podczas transportu kostki (\texttt{goal switch}) oraz przesunięcie kostki tuż przed momentem chwytu (\texttt{displace}), weryfikując reaktywność i~zdolność polityki do korekty trajektorii w~trakcie wykonywania zadań.
+\end{itemize}
+
+W~scenariuszu zmiany celu obszar docelowy zamieniany jest na przeciwny w~fazie transportu kostki, w~chwili gdy jej odległość w~płaszczyźnie stołu od pierwotnego punktu odłożenia spadnie poniżej \SI{0,45}{m}. Dla wszystkich możliwych położeń początkowych odległość ta jest w~chwili startu większa od progu, dzięki czemu zaburzenie zawsze następuje w~fazie transportu. Polityka musi zawrócić z~obiektem i~odłożyć go w~drugim obszarze docelowym, dlatego limit długości epizodu zwiększono do 300~kroków. Ekspert programowy potrzebował w~tym wariancie co najwyżej 171~kroków, a~dodatkowy zapas uwzględnia polityki działające wolniej od eksperta.
+
+W~wariancie z~przesunięciem kostki zaburzenie następuje w~fazie zbliżania chwytaka do obiektu. Gdy odległość efektora od kostki spadnie do przedziału $[0{,}08;\ 0{,}12]$ m, a kostka nie jest trzymana, zostaje ona natychmiast przeniesiona w nowe położenie. Nowe położenie losowane jest z~prostokątnego obszaru, dla którego algorytm kinematyki odwrotnej zbiega zarówno w~pozycji chwytu, jak i~zawieszenia nad kostką. Wylosowany punkt musi dodatkowo spełniać następujące warunki:
+\begin{itemize}
+    \item odległość od dotychczasowego położenia kostki mieści się w~przedziale $[0{,}05;\ 0{,}15]$~m,
+    \item odległość od osi efektora w~płaszczyźnie stołu przekracza \SI{0,07}{m}, co zapobiega nachodzeniu obiektu na otwarte palce chwytaka.
+\end{itemize}
+
+Zaburzenia losowane są z~osobnego strumienia liczb losowych niż pozostałe elementy środowiska. Dzięki temu, przy tym samym ziarnie, wszystkie porównywane metody otrzymują tę samą sekwencję losowanych parametrów zaburzeń, niezależnie od ich zachowania.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Poziomy trudności zadania}
+    \label{tab:poziomy}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{l >{\raggedright\arraybackslash}p{0.25\linewidth}
+                  >{\raggedright\arraybackslash}p{0.15\linewidth}
+                  >{\raggedright\arraybackslash}p{0.25\linewidth} c}
+        \toprule
+        Poziom & Położenie startowe kostki & Cel & Zaburzenie & Limit kroków \\
+        \midrule
+        L1 & stałe, $(0{,}5;\ 0)$~m & lewy & brak & 200 \\
+        \addlinespace[5pt]
+        L2 & losowe z~wyznaczonego obszaru & lewy / prawy (losowy) & brak & 200 \\
+        \addlinespace[5pt]
+        L3 & losowe z~wyznaczonego obszaru & lewy / prawy (losowy)
+           & przesunięcie kostki przed chwytem & 200 \\
+        \cmidrule(lr){4-5}
+           & & & zmiana celu w~trakcie transportu & 300 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Wspólny tor sterowania}
+\label{sec:tor-sterowania}
+Zadaniem toru sterowania jest przekształcenie akcji wygenerowanej przez politykę w polecenia dla przegubów i palców manipulatora. Jest on wspólny zarówno dla wszystkich analizowanych metod uczenia maszynowego, jak i~dla eksperta programowego wykorzystywanego do gromadzenia demonstracji treningowych dla modelu Diffusion Policy (rys.~\ref{fig:system}). 
+
+Przetwarzanie akcji $a_t = [a_1, a_2, a_3, g]^T \in [-1,1]^4$ w~każdym kroku sterowania przebiega w~następujących etapach:
+\begin{enumerate}
+    \item \textbf{Wyznaczenie zadanej pozycji efektora.} Pierwsze trzy składowe akcji po przeskalowaniu przez współczynnik $s$ określają zadany przyrost położenia efektora względem jego bieżącego stanu $T(q)$. Wartość $T(q)$ obliczana jest z~kinematyki prostej~\eqref{eq:kinematyka-zapis-macierzowy} na podstawie aktualnej konfiguracji przegubów
+    \begin{equation}
+        T_d = T(q) + s\,[a_1, a_2, a_3]^T, \qquad s = \SI{0,05}{m}.
+        \label{eq:pozycja-zadana}
+    \end{equation}
+    Pojedynczy krok może więc przesunąć pozycję zadaną o~co najwyżej \SI{5}{cm} wzdłuż każdej z~osi. Ponieważ przyrost wyznaczany jest względem zmierzonego, a~nie poprzednio zadanego położenia efektora, błędy nadążania nie kumulują się między krokami, a~cel ruchu pozostaje zawsze w~pobliżu aktualnej pozycji narzędzia.
+    
+    \item \textbf{Ograniczenie do przestrzeni roboczej.} Pozycja zadana $T_d$ jest obcinana do prostopadłościanu określonego w~układzie podstawy robota zakresami $x \in [-0{,}15;\ 0{,}70]$~m, $y \in [-0{,}60;\ 0{,}60]$~m oraz $z \in [0{,}42;\ 0{,}65]$~m. Dolna granica osi $z$ znajduje się \SI{2}{cm} nad powierzchnią stołu, co~ogranicza zbliżanie się efektora do blatu. 
+
+    \item \textbf{Kinematyka odwrotna.} Przyrost konfiguracji przegubów $\Delta q$ jest wyznaczany za pomocą metody DLS~\eqref{eq:dls} ze współczynnikiem tłumienia $\lambda = 0{,}05$. Wartość ta stanowi kompromis pomiędzy dokładnością a~stabilnością rozwiązania. Wektor błędu $e$~\eqref{eq:blad-pozy} obejmuje zarówno błąd pozycji względem $T_d$, jak i~błąd orientacji względem stałej orientacji zadanej $R_d = R(q_0)$, dzięki czemu ewentualne odchylenia orientacji chwytaka są na bieżąco korygowane. Jakobian $J_M(q)$  obliczany jest za pomocą biblioteki Pinocchio dla zmierzonej konfiguracji przegubów. W~każdym kroku sterowania wykonywana jest tylko jedna iteracja metody, bez iterowania do zbieżności. Pozostały błąd jest kompensowany w~kolejnych krokach, ponieważ pozycja zadana wyznaczana jest każdorazowo od zmierzonego położenia efektora~\eqref{eq:pozycja-zadana}.
+
+    \item \textbf{Ograniczenie do limitów przegubów.} Konfiguracja $q + \Delta q$ uzyskana z~kinematyki odwrotnej może wykraczać poza zakresy ruchu przegubów, ponieważ metoda DLS nie uwzględnia ich w~sposób jawny. Każda współrzędna konfiguracji jest więc obcinana do zakresu wynikającego z~limitów zdefiniowanych w~modelu URDF robota, który jest dodatkowo pomniejszony o margines bezpieczeństwa $m$
+    \begin{equation}
+        \tilde{q}_d = \operatorname{clip}\left(q + \Delta q,\; q_{\min} + m,\; q_{\max} - m\right), \qquad m = \SI{0,05}{rad},
+        \label{eq:clip-limity}
+    \end{equation}
+    gdzie operacja $\operatorname{clip}$ wykonywana jest niezależnie dla każdego przegubu. Margines zapobiega zadawaniu konfiguracji leżących dokładnie na granicy zakresu ruchu. Obcięcie pojedynczych współrzędnych zmienia jednak kierunek przyrostu $\Delta q$, w~związku z~czym w~pobliżu limitów rzeczywisty ruch efektora może odbiegać od zadanego przez akcję.
+
+    \item \textbf{Ograniczenie prędkości przegubów.} Przyrost $\Delta\tilde{q} = \tilde{q}_d - q$ jest skalowany tak, aby żaden przegub nie przekroczył prędkości $\dot{q}_{\max}$ w~czasie kroku sterowania $\Delta t$:
+    \begin{equation}
+        q_d = q + \Delta\tilde{q}\,\min\left(1,\;
+        \frac{\dot{q}_{\max}\,\Delta t}{\lVert \Delta\tilde{q} \rVert_\infty}\right),
+        \qquad \dot{q}_{\max} = \SI{1,0}{rad/s}.
+        \label{eq:limit-predkosci}
+    \end{equation}
+    Skalowany jest cały wektor przyrostu, a~nie poszczególne jego współrzędne, dzięki czemu zachowany zostaje kierunek ruchu wyznaczony przez kinematykę odwrotną. Ponieważ $q_d$ leży na odcinku łączącym $q$ i~$\tilde{q}_d$, ograniczenia~\eqref{eq:clip-limity} pozostają spełnione.
+
+    Ograniczenie to wprowadzono w~odpowiedzi na błąd symulacji obserwowany przy prędkościach przegubów rzędu \SI{2}{rad/s} i~większych. W~takich warunkach przegub \texttt{fr3\_joint2} ignorował pozycję zadaną, przemieszczał się aż do skrajnego położenia i~ulegał trwałemu zablokowaniu, nawet przy uwzględnieniu marginesu bezpieczeństwa~$m$. Zjawisko to, wynikające prawdopodobnie z~interakcji ograniczeń kinematycznych silnika DART ze sterownikiem \texttt{gz\_ros2\_control}, zostało całkowicie wyeliminowane po zastosowaniu reguły~\eqref{eq:limit-predkosci} (brak blokad w~trakcie ok.~\num{700000} kroków treningowych). Kompromisem jest zmniejszenie rzeczywistego przesunięcia efektora w~pojedynczym kroku do \SIrange{1}{3}{cm} (wobec nominalnych \SI{5}{cm}), co wydłuża czas trwania epizodów.
+
+    \item \textbf{Wysłanie polecenia ramienia.} Konfiguracja $q_d$ zostaje przesłana do JTC (\textit{Joint Trajectory Controller}) w~postaci trajektorii złożonej z~jednego punktu o~czasie osiągnięcia równym $\Delta t$. Kontroler, działający w~ramach \texttt{ros2\_control}, interpoluje ruch od bieżącej konfiguracji do $q_d$, dzięki czemu ruch jest zadany do wykonania w~czasie jednego kroku. 
+
+    \item \textbf{Wysłanie polecenia chwytaka.} Składowa $g$ jest przetwarzana niezależnie od toru ramienia. Dla $g > 0$ zadawane jest pełne rozwarcie palców $w_{\max} = \SI{0,08}{m}$, a~dla $g \le 0$ ich pełne zwarcie $w_{\min} = 0$. Rozwarcie rozdzielane jest po równo na oba palce, z~których każdy otrzymuje położenie $w/2$. Polecenie przesyłane jest do osobnego kontrolera JTC w ten sam sposób, jak polecenie ruchu ramienia.
+\end{enumerate}
+
+\section{Przestrzeń obserwacji i akcji}
+\label{sec:akcja_obs}
+Przestrzeń obserwacji i~akcji określa sposób wymiany informacji pomiędzy polityką a~środowiskiem symulacyjnym. Są one wspólne dla wszystkich porównywanych metod oraz dla eksperta programowego. W ten sposób polityki RL i~model Diffusion Policy otrzymują te same informacje o~stanie sceny i~sterują robotem za pomocą tych samych poleceń. Obie przestrzenie zostały ustalone przed zebraniem demonstracji i~nie były później modyfikowane, ponieważ każda ich zmiana wymagałaby ponownego zebrania danych i~powtórzenia treningu wszystkich polityk.
+
+\subsection{Przestrzeń akcji}
+Akcja ma postać wektora $a = [a_1, a_2, a_3, g]^T \in [-1,1]^4$, zgodnie z~wyborem przestrzeni akcji uzasadnionym w~podrozdziale~\ref{sec:przestrzen-akcji}. Pierwsze trzy składowe określają przyrost pozycji efektora w~osiach $x$, $y$ i~$z$ układu podstawy robota, a~składowa $g$ -- polecenie chwytaka. Sposób przeliczenia akcji na polecenia dla przegubów i~palców opisano
+w~podrozdziale~\ref{sec:tor-sterowania}.
+
+Wszystkie składowe akcji znormalizowano do przedziału $[-1,1]$. Odpowiada to postaci akcji generowanych przez porównywane metody: w~algorytmie SAC na wyjście sieci nakładana jest funkcja $\tanh$, a~w~modelu Diffusion Policy przewidywane akcje obcinane są za pomocą funkcji \texttt{clamp} tego samego przedziału. Rzeczywista skala ruchu wynika dopiero ze współczynnika $s$ w~torze sterowania, dzięki czemu jego zmiana nie wymaga modyfikacji samych polityk.
+
+Składowa $g$ jest wartością ciągłą, jednak chwytak wykonuje ją binarnie: $g > 0$ oznacza otwarcie, a~$q \le 0$ zamknięcie chwytaka. Pozwala to zachować ciągłość przestrzeni akcji dla wszystkich metod. Ze względu na to, że orientacja efektora pozostaje stała $R_d = R(q_0)$, przestrzeń akcji nie zawiera składowych obrotowych, a orientacja przenoszonej kostki nie zmienia się w trakcie zadania.
+
+\subsection{Przestrzeń obserwacji}
+\label{subsec:obserwacje}
+Obserwacja jest 17-wymiarowym wektorem opisującym stan robota, kostki i~celu. Jej składowe przedstawiono w~tabeli~\ref{tab:obserwacje}. Obserwacja zawiera wyłącznie wielkości stanu, bez danych pochodzących z~kamery, dzięki czemu porównanie metod nie obejmuje zagadnień percepcji wizyjnej. Demonstracje wykorzystywane do uczenia modelu Diffusion Policy gromadzone są za pośrednictwem tego samego środowiska, w~związku z~czym zapisywane obserwacje i~akcje mają identyczną postać jak w~przypadku polityk RL.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Składowe wektora obserwacji}
+    \label{tab:obserwacje}
+    \begin{tabular}{l c p{0.36\linewidth} p{0.28\linewidth}}
+        \toprule
+        Składowa & Wymiar & Opis & Normalizacja \\
+        \midrule
+        $p_{ee}$  & 3 & pozycja TCP w~układzie podstawy robota
+                  & wzór~\eqref{eq:normalizacja-obs}, zakres przestrzeni roboczej \\
+        $r_{ee}$  & 6 & orientacja TCP, dwie pierwsze kolumny macierzy obrotu & obcięcie do $[-1,1]$ \\
+        $w$       & 1 & rozwarcie chwytaka & wzór~\eqref{eq:normalizacja-obs}, zakres $[0;\ 0{,}08]$~m \\
+        $d_{ec}$  & 3 & wektor od TCP do kostki & podzielenie przez $s_{rel}$, obcięcie do $[-1,1]$ \\
+        $d_{cg}$  & 3 & wektor od kostki do celu & podzielenie przez $s_{rel}$, obcięcie do $[-1,1]$ \\
+        $c$       & 1 & flaga chwycenia kostki & $c \in \{-1, 1\}$ \\
+        \midrule
+        Razem     & 17 & & \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\newpage
+Wszystkie składowe sprowadzono do przedziału $[-1,1]$, tak aby wejścia sieci neuronowych miały jednakową skalę. Pozycję efektora oraz rozwarcie chwytaka odwzorowano liniowo na podstawie znanych zakresów tych wielkości:
+\begin{equation}
+    \bar{x} = \operatorname{clip}\left(2\,\frac{x - x_{\min}}{x_{\max} - x_{\min}} - 1,\; -1,\; 1\right),
+    \label{eq:normalizacja-obs}
+\end{equation}
+gdzie dla pozycji efektora zakres $[x_{\min}, x_{\max}]$ odpowiada przestrzeni roboczej opisanej w~podrozdziale~\ref{sec:tor-sterowania}, a~dla rozwarcia chwytaka zakresowi $[0;\ 0{,}08]$~m.
+
+Położenia kostki i~celu nie są podawane w~obserwacji jawnie, lecz w~postaci wektorów względnych. Pozycja kostki wyrażona jest jako wektor odległości efektora do kostki ($d_{ec}$), a~pozycja celu -- jako wektor odległości kostki do celu ($d_{cg}$). Polityka otrzymuje więc wprost informację o~tym, w~którym kierunku i~jak daleko ma się przemieścić, bez konieczności wyznaczania tego z~położeń bezwzględnych. Cel jest widoczny wyłącznie poprzez wektor $d_{cg}$, w~związku z~czym zmiana celu w~trakcie epizodu na poziomie L3 jest natychmiast widoczna w~obserwacji. Wektory względne przeskalowano po składowych przez stały wektor $s_{\text{rel}} = [0{,}8;\ 0{,}8;\ 0{,}25]$~m, tak aby znormalizowane wartości zawierały się w~przedziale $[-1, 1]$. Dla każdej z~osi dzielnik wyznaczono jako największą wartość osiągalną przy dopuszczalnych pozycjach kostki, efektora i~celu. W~trakcie transportu kostki oraz po wystąpieniu zaburzeń znormalizowane składowe mogą jednak przekraczać ten zakres i~są wówczas obcinane do przedziału $[-1, 1]$. Obcięcie dotyczy wyłącznie wejścia polityki, a~nie wielkości wykorzystywanych do obliczania nagrody (podrozdział~\ref{subsec:sac-config}).
+
+Orientacja efektora opisana jest za pomocą reprezentacji sześciowymiarowej, złożonej z~dwóch pierwszych kolumn macierzy obrotu~\cite{zhou2019rotation}. W~przeciwieństwie do kątów Eulera czy kwaternionów reprezentacja ta jest ciągła, co ułatwia jej przetwarzanie przez sieci neuronowe. Ponieważ orientacja efektora jest utrzymywana jako stała, składowe te pozostają w~praktyce niemal niezmienne i~informują jedynie o~ewentualnych odchyleniach od orientacji zadanej.
+
+Ostatnią składową przestrzeni obserwacji jest flaga określająca chwycenie kostki $c \in \{-1, 1\}$. Kostkę uznaje się za chwyconą, gdy jednocześnie:
+\begin{itemize}
+    \item zmierzone rozwarcie chwytaka mieści się w~przedziale $(0{,}036;\ 0{,}064)$~m, obejmującym szerokość kostki (\SI{0,05}{m}) i~wykluczającym zarówno chwytak w~pełni otwarty, jak i~zamknięty bez obiektu,
+    \item odległość punktu TCP od środka kostki jest mniejsza niż \SI{5}{cm},
+    \item kostka jest uniesiona o~co najmniej \SI{2}{cm} względem położenia spoczynkowego na stole.
+\end{itemize}
+Warunki te muszą być spełnione przez dwa kolejne kroki sterowania, co eliminuje chwilowe, przypadkowe kontakty. Stan chwycenia kończy się, gdy przestaje być spełniony warunek rozwarcia lub odległości, albo gdy kostka zostanie opuszczona poniżej \SI{1}{cm} nad położeniem spoczynkowym. W~szczególności odłożenie kostki na stół docelowy kończy stan chwycenia, co jest warunkiem uznania zadania za wykonane.
+
+Położenie kostki, wykorzystywane zarówno do wyznaczania flagi, jak i~wektorów $d_{ec}$ oraz $d_{cg}$, odczytywane jest bezpośrednio z~symulatora. Na rzeczywistym robocie należałoby je oszacować, np. na podstawie obrazu z~kamery, a~stan chwycenia -- dodatkowo na podstawie rozwarcia i~siły chwytu.

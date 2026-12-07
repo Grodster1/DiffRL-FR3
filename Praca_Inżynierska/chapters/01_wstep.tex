@@ -1,0 +1,28 @@
+\chapter{Wstęp}
+\label{chap:first}
+Klasyczne metody programowania robotów, oparte na jawnym definiowaniu trajektorii ruchu, sprawdzają się w powtarzalnych i przewidywalnych zadaniach realizowanych w ściśle określonym środowisku. Brak zdolności do automatycznej adaptacji w dynamicznym otoczeniu zawęża jednak zakres ich możliwości. Potrzeba większej wszechstronności w działaniu systemów robotycznych kieruje uwagę na metody, w których zachowanie robota jest uczone, a nie programowane.
+
+Rozwój metod uczenia maszynowego umożliwił opracowanie podejść, w których robot nabywa umiejętności na podstawie danych. W robotyce wyróżnia się dwa główne paradygmaty: uczenie ze wzmocnieniem (z~ang. \textit{reinforcement learning}, RL), w którym agent uczy się metodą prób i błędów na podstawie sygnału nagrody, oraz uczenie przez naśladowanie (z~ang. \textit{imitation learning}), w którym zachowanie robota odtwarzane jest na podstawie demonstracji eksperta.
+
+Uczenie ze wzmocnieniem odniosło sukcesy w wielu dziedzinach, od gier komputerowych~\cite{mnih2015rlgames} po sterowanie lokomocją robotów kroczących~\cite{hwangbo2019rlrobots}. W zastosowaniach robotycznych wymaga ono jednak starannego zaprojektowania funkcji nagrody, która musi zostać zdefiniowana przez projektanta, a także bardzo dużej liczby interakcji ze światem oraz eksploracji. W zadaniach manipulacji trudności te pogłębia wieloetapowy charakter zadania, obejmujący m.in. zbliżenie się do obiektu, chwyt i przeniesienie oraz rzadkość występowania sygnału informacyjnego o ich pomyślnym wykonaniu.
+
+Uczenie przez naśladowanie pozwala uniknąć konieczności projektowania funkcji nagrody i ryzykownej eksploracji, ponieważ uczona polityka jest bezpośrednio oparta na demonstracjach eksperckich. Podejście to wymaga jednak zebrania odpowiedniej ilości takich demonstracji, a jakość uzyskanej polityki jest ograniczona jakością eksperta i pokryciem sytuacji obecnych w danych. Oba paradygmaty mają zatem różne wymagania i ograniczenia, a wybór między nimi dla konkretnego zadania nie jest oczywisty.
+
+Uczenie polityk bezpośrednio na rzeczywistym robocie jest kosztowne, czasochłonne, a w przypadku uczenia ze wzmocnieniem także potencjalnie niebezpieczne, dlatego powszechnie wykorzystuje się w tym celu symulację komputerową. W przypadku uczenia przez naśladowanie symulacja pozwala ponadto tanio i powtarzalnie pozyskiwać demonstracje, np. za pomocą eksperta programowego. Znaczącym ograniczeniem wykorzystania symulatorów komputerowych jest luka symulacja--rzeczywistość (z~ang. \textit{sim-to-real gap})~\cite{zhao2020simtoreal}. Polityka nauczona w środowisku wirtualnym często traci skuteczność po przeniesieniu na rzeczywistego robota, co wynika z uproszczonego modelu zjawisk fizycznych oraz niedoskonałości w odwzorowaniu danych z czujników. Mimo tego ograniczenia, środowisko symulacyjne pozwala porównać obie grupy metod w identycznych, kontrolowanych warunkach: z tym samym robotem, w tej samej scenie i przy tym samym sposobie sterowania, co w warunkach rzeczywistych byłoby trudne do zapewnienia.
+
+
+\section{Cel pracy}
+Celem pracy jest porównanie metod uczenia ze wzmocnieniem (SAC i PPO) oraz metody uczenia przez naśladowanie Diffusion Policy w generowaniu ruchu manipulatora Franka FR3 w zadaniu przenoszenia obiektu (z~ang. \textit{pick-and-place}). Porównanie prowadzone jest w środowisku symulacyjnym Gazebo, przy zachowaniu wspólnego sposobu sterowania robotem dla wszystkich metod. Pozwala to przypisać różnice w wynikach
+samym metodom uczenia, a nie odmiennym warunkom ich działania.
+
+Metody porównywane są pod względem skuteczności wykonania zadania, precyzji odłożenia obiektu, efektywności i jakości ruchu, odporności na wzrost trudności zadania oraz kosztu uzyskania polityki, obejmującego ilość danych i czas uczenia. Za kryterium główne przyjęto skuteczność wykonania zadania.
+
+Realizacja celu wymagała wykonania następujących zadań:
+\begin{itemize}
+    \item opracowania środowiska symulacyjnego z modelem robota Franka FR3 i sceną zadania przenoszenia obiektu,
+    \item implementacji wspólnego toru sterowania, przekształcającego akcje generowane przez polityki w ruch robota,
+    \item zaprojektowania funkcji nagrody oraz poziomów trudności zadania,
+    \item uczenia polityk z wykorzystaniem algorytmów SAC i PPO,
+    \item opracowania eksperta programowego, zebrania zbioru demonstracji i uczenia polityki Diffusion Policy,
+    \item opracowania protokołu ewaluacji oraz porównania uzyskanych polityk na podstawie przyjętych kryteriów.
+\end{itemize}

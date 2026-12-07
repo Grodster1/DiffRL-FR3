@@ -1,0 +1,420 @@
+\chapter{Wprowadzenie teoretyczne}
+\label{chap:second}
+Uczenie maszynowe obejmuje metody, w~których zachowanie systemu wynika z~danych, a~nie z~jawnie zaprogramowanych reguł. Wyróżnia się w~nim trzy podstawowe paradygmaty: uczenie nadzorowane, nienadzorowane oraz uczenie ze wzmocnieniem~\cite{sutton2018rl}. W~rozdziale przedstawiono podstawy teoretyczne metod porównywanych w~niniejszej pracy. Omówiono podstawy uczenia ze wzmocnieniem, koncentrując się na algorytmach SAC i~PPO, a~także uczenie przez naśladowanie reprezentowane przez metodę Diffusion Policy. Przedstawiono również zagadnienia kinematyki prostej i~odwrotnej manipulatora, stanowiące fundament wspólnego toru sterowania robotem oraz przyjętej przestrzeni akcji.
+
+\section{Uczenie ze wzmocnieniem}
+Uczenie ze wzmocnieniem (z~ang. \textit{reinforcement learning}, RL) to jedna z gałęzi uczenia maszynowego, obok uczenia nadzorowanego i nienadzorowanego~\cite{sutton2018rl}. Dotyczy ono problemu podejmowania decyzji przez agenta uczącego się poprzez interakcję ze środowiskiem. W przeciwieństwie do uczenia nadzorowanego, agent nie dysponuje tu gotowymi wzorcami prawidłowych decyzji. Jedyną informacją zwrotną, na której może się opierać, jest skalarna nagroda oceniająca skutek akcji w danym kroku. Interakcja agenta ze środowiskiem przebiega w dyskretnych krokach czasowych. W kroku $t$ agent obserwuje stan środowiska $s_t$ i na jego podstawie wybiera akcję $a_t$ zgodnie ze swoją polityką $\pi$. W ogólnym przypadku polityka jest stochastyczna, tzn. określa rozkład prawdopodobieństwa akcji w danym stanie $\pi(a \mid s)$; polityka deterministyczna, przypisująca każdemu stanowi jedną akcję, stanowi jej szczególny przypadek. W odpowiedzi na wybraną akcję środowisko przechodzi do nowego stanu $s_{t+1}$ i zwraca agentowi nagrodę $r_t$. Zakłada się przy tym pełną obserwowalność, tzn. że obserwacja dostępna agentowi zawiera całą informację o stanie istotną dla podejmowania decyzji.
+\begin{figure}[htbp]
+    \centering
+    \input{utils/rl_loop}
+    \caption{Interakcja agenta ze środowiskiem w uczeniu ze wzmocnieniem}
+    \label{fig:rl-petla}
+\end{figure}
+
+Formalnie, model ten opisuje się jako proces decyzyjny Markowa (z~ang. \textit{Markov decision process}, MDP), definiowany jako krotka $(\mathcal{S}, \mathcal{A}, P, r, \rho_0, \gamma)$~\cite{sutton2018rl}, gdzie:
+
+\begin{itemize}
+    \item$\mathcal{S}$ -- zbiór stanów środowiska,
+    \item$\mathcal{A}$ -- zbiór akcji dostępnych agentowi,
+    \item{$P(s' \mid s, a)$} -- prawdopodobieństwo przejścia do stanu $s'$ po wykonaniu akcji $a$ w stanie $s$,
+    \item{$r(s, a, s')$} -- funkcja nagrody, zależna od stanu, wykonanej akcji oraz stanu następnego; nagroda otrzymywana w~kroku $t$ wynosi $r_t = r(s_t, a_t, s_{t+1})$,
+    \item$\rho_0$ -- rozkład stanów początkowych,
+    \item{$\gamma \in [0, 1)$} -- współczynnik dyskontowania przyszłych nagród.
+\end{itemize}
+
+Podstawą tego modelu jest własność Markowa, zgodnie z którą rozkład następnego stanu zależy wyłącznie od stanu bieżącego i podjętej w nim akcji, a nie od wcześniejszej historii interakcji
+\begin{equation}
+      P(s_{t+1} \mid s_0, a_0, \dots, s_t, a_t) = P(s_{t+1} \mid s_t, a_t).
+    \label{eq:markov-property}
+\end{equation}
+Z~\eqref{eq:markov-property} wiadomo, że warunkowanie na pełnej historii interakcji nie zmienia rozkładu następnego stanu, więc stan bieżący zawiera całą informację potrzebną do przewidzenia dalszego przebiegu procesu.
+
+Jakość działania agenta ocenia się za pomocą zwrotu (z~ang. \textit{return}), zdefiniowanego jako suma zdyskontowanych nagród otrzymanych począwszy od kroku $t$
+\begin{equation}
+    G_t = \sum_{k=0}^{\infty} \gamma^{k} r_{t+k},
+    \label{eq:return}
+\end{equation}
+gdzie współczynnik $\gamma$ określa, w jakim stopniu agent uwzględnia przyszłe możliwe nagrody. Ponieważ zarówno polityka, jak i dynamika środowiska opisana przez $P$ mogą mieć charakter losowy, zwrot jest zmienną losową. Celem agenta jest zatem znalezienie polityki $\pi$ maksymalizującej oczekiwany zwrot
+\begin{equation}
+    J(\pi) = \mathbb{E}_{s_0 \sim \rho_0,\, \pi}\left[ G_0 \right].
+    \label{eq:objective}
+\end{equation}
+Takie sformułowanie celu sprawia, że agent może wybrać akcję o niższej nagrodzie natychmiastowej, jeżeli prowadzi ona do większego zwrotu w~dalszej perspektywie.
+
+Aby oszacować, jak korzystny jest dany stan lub wybór określonej akcji w~danym stanie, stosuje się funkcje wartości (z~ang. \textit{value functions}). W RL wyróżnia się dwie główne funkcje wartości.
+\begin{enumerate}
+    \item Funkcja wartości stanu (z~ang. \textit{state-value function}) -- określa oczekiwany zwrot począwszy od stanu $s$, gdy agent dalej postępuje zgodnie z polityką $\pi$
+    \begin{equation}
+        V^{\pi}(s) = \mathbb{E}_{\pi}\left[ G_t \mid S_t = s \right].
+        \label{eq:state-value-function}
+    \end{equation}
+    \item Funkcja wartości akcji (z~ang. \textit{action-value function}) -- określa oczekiwany zwrot po wykonaniu akcji $a$ w~stanie $s$ i~dalszym postępowaniu zgodnie z~polityką $\pi$
+    \begin{equation}
+        Q^{\pi}(s, a) = \mathbb{E}_{\pi}\left[ G_t \mid S_t = s, A_t = a \right].
+        \label{eq:action-value-function}
+    \end{equation}
+\end{enumerate}
+W~\eqref{eq:state-value-function} i~\eqref{eq:action-value-function} wielkimi literami oznaczono zmienne losowe, a małymi – ich konkretne wartości.
+
+%% ZMIANY 1 LISTOPAD
+Z tych definicji wynika zależność
+\begin{equation}
+    V^{\pi}(s) = \mathbb{E}_{a \sim \pi(\cdot \mid s)}\left[ Q^{\pi}(s, a) \right].
+    \label{eq:v-q-relation}
+\end{equation}
+
+Funkcje wartości spełniają rekurencyjne zależności, zwane równaniami Bellmana~\cite{sutton2018rl}, zgodnie z którymi wartość stanu (lub pary stan--akcja) jest równa oczekiwanej sumie nagrody natychmiastowej i zdyskontowanej wartości następnego stanu:
+\begin{equation}
+    V^{\pi}(s) = \mathbb{E}_{a \sim \pi(\cdot \mid s),\; s' \sim P(\cdot \mid s, a)}
+    \left[ r(s, a, s') + \gamma V^{\pi}(s') \right].
+    \label{eq:bellman-v}
+\end{equation}
+\noindent Analogicznie, funkcja wartości akcji spełnia zależność:
+\begin{equation}
+    Q^{\pi}(s, a) = \mathbb{E}_{s' \sim P(\cdot \mid s, a)}
+    \left[ r(s, a, s') + \gamma V^{\pi}(s') \right].
+    \label{eq:bellman-q}
+\end{equation}
+Główna różnica między obiema zależnościami tkwi w sposobie traktowania akcji w danym stanie: w~\eqref{eq:bellman-v} akcja nie jest dana, zatem losuje się ją z polityki. W~\eqref{eq:bellman-q} akcja $a$ jest argumentem funkcji, czyli jest już ustalona. 
+
+W zadaniach o ciągłych przestrzeniach stanów i akcji nie da się dokładnie wyznaczyć funkcji wartości, dlatego są one aproksymowane sparametryzowanymi funkcjami. Najczęściej do tego zadania używa się sieci neuronowych, np.  $V_\phi(s)$ lub $Q_\phi(s,a)$ o parametrach $\phi$. Ponieważ równania Bellmana definiują relację spełnianą przez dokładne funkcje wartości polityki $\pi$, można je zaadaptować do metod opartych na aproksymacji. W tym podejściu dokładną reprezentację zastępuje się aproksymacją, a wartości docelowe wyznacza się na podstawie bieżących oszacowań sieci, wykorzystując pojedyncze przejścia $(s_t, a_t, r_t, s_{t+1})$ zebrane w trakcie interakcji ze środowiskiem. Następny stan $s_{t+1}$ jest generowany przez środowisko, dlatego znajomość rozkładu przejść $P$ jest zbędna. Algorytmy, które nie potrzebują ani nie budują modelu dynamiki środowiska, nazywa się bezmodelowymi (z~ang. \textit{model-free}). Po podstawieniu aproksymacji $V_\phi$ do równania~\eqref{eq:bellman-v} i zastąpieniu wartości oczekiwanej zaobserwowanym przejściem $(s_t, a_t, r_t, s_{t+1})$ otrzymuje się zależność spełnioną jedynie w przybliżeniu
+\begin{equation}
+    V_\phi(s_t) \approx r_t + \gamma V_\phi(s_{t+1}).
+    \label{eq:bellman-v-approx}
+\end{equation}
+Różnicę między prawą a~lewą stroną nazywa się błędem różnicy czasowej (z~ang. \textit{temporal difference error}, TD error)~\cite{sutton2018rl}
+\begin{equation}
+    \delta_t = r_t + \gamma V_\phi(s_{t+1}) - V_\phi(s_t).
+    \label{eq:td-error}
+\end{equation}
+Parametry $\phi$ dobiera się tak, aby minimalizować kwadrat tego błędu, czyli doprowadzić aproksymację do możliwie dokładnego spełnienia równania Bellmana. Analogicznie postępuje się w przypadku funkcji wartości akcji, wykorzystując~\eqref{eq:bellman-q}. 
+
+Sposób, w jaki algorytmy uczenia ze wzmocnieniem gromadzą i wykorzystują dane do aktualizacji polityki, pozwala na podział metod na dwie główne grupy: \textit{on-policy} i \textit{off-policy}. Rozróżnienie to ma istotny wpływ na efektywność próbkowania i stabilność uczenia w złożonych zadaniach. W metodach typu \textit{on-policy} agent uczy się wyłącznie na podstawie doświadczeń zgromadzonych przez aktualnie realizowaną politykę. Oznacza to, że dane zebrane przez daną wersję polityki wykorzystuje się w~ograniczonej liczbie aktualizacji, a po nich odrzuca się je. Z kolei podejście \textit{off-policy} pozwala na oddzielenie polityki zbierającej dane (eksplorującej środowisko, z~ang. \textit{behavior policy}) od polityki optymalizowanej (z~ang. \textit{target policy}). Takie podejście umożliwia efektywne wykorzystanie wcześniej zebranych przejść.
+
+Drugim istotnym kryterium podziału metod RL jest  to, czego uczy się algorytm. W~metodach opartych na funkcji wartości, takich jak Q-learning, algorytm estymuje wyłącznie funkcję wartości akcji. Polityka działania jest natomiast wyznaczana pośrednio poprzez wybór akcji o najwyższej wartości w danym stanie. Metody gradientu polityki uczą natomiast bezpośrednio sparametryzowanej polityki, bez aproksymacji funkcji wartości. Oba podejścia łączą metody typu aktor--krytyk (z~ang. \textit{actor-critic})~\cite{sutton2018rl, konda2000actorcritic}, składające się z~dwóch komponentów:
+\begin{itemize}
+    \item aktor -- sparametryzowana polityka $\pi_\theta(a \mid s)$ o~parametrach $\theta$, której zadaniem jest wybór akcji. Bezpośrednie generowanie sterowania eliminuje konieczność optymalizacji funkcji wartości względem przestrzeni decyzyjnej, co dla zadań o ciągłym charakterze jest operacją kosztowną obliczeniowo,
+    \item krytyk -- aproksymacja funkcji wartości, $V_\phi(s)$ lub $Q_\phi(s, a)$, o~parametrach $\phi$, uczona na podstawie błędu różnicy czasowej~\eqref{eq:td-error}. Ocenia akcje wybierane przez aktora i~dostarcza sygnału do jego aktualizacji.
+\end{itemize}
+Algorytmy wykorzystane w~niniejszej pracy, SAC i~PPO, należą do metod typu aktor--krytyk. Różnią się sposobem aktualizacji aktora oraz tym, czy działają w~trybie \textit{on-policy}, czy \textit{off-policy}.
+
+\subsection{Soft Actor-Critic}
+Soft Actor-Critic (SAC)~\cite{haarnoja2018sac, haarnoja2018apps} jest bezmodelowym algorytmem typu aktor--krytyk działającym w trybie off-policy, przeznaczonym dla ciągłych przestrzeni akcji. Kluczową cechą wyróżniającą go na tle innych algorytmów RL jest maksymalizacja entropii polityki. Oznacza to, że agent dąży nie tylko do maksymalizacji oczekiwanego zwrotu, ale również do utrzymania wysokiej losowości polityki, co przeciwdziała przedwczesnej zbieżności do polityk deterministycznych i~sprzyja eksploracji środowiska.
+
+Miarą losowości polityki jest jej entropia, którą w stanie $s$ definiuje się jako
+\begin{equation}
+    \mathcal{H}(\pi(\cdot \mid s)) = \mathbb{E}_{a \sim \pi(\cdot \mid s)}\left[ - \log \pi(a \mid s) \right].
+    \label{eq:entropy-sac}
+\end{equation}
+Wysoka wartość entropii wskazuje na bardziej równomierny rozkład prawdopodobieństwa w przestrzeni akcji, natomiast niska wartość oznacza większą koncentrację prawdopodobieństwa na wybranych akcjach.
+
+W algorytmie SAC entropię~\eqref{eq:entropy-sac} uwzględnia się bezpośrednio w funkcji celu agenta. W ten sposób standardowe sformułowanie~\eqref{eq:objective} jest rozszerzone o~premię za losowość polityki w~każdym kroku~\cite{haarnoja2018sac}:
+\begin{equation}
+    J_{\mathcal{H}}(\pi) = \mathbb{E}_{s_0 \sim \rho_0,\, \pi}\left[
+    \sum_{t=0}^{\infty} \gamma^{t} \left( r_t + \alpha\,
+    \mathcal{H}\left(\pi(\cdot \mid s_t)\right) \right) \right],
+    \label{eq:objective-sac}
+\end{equation}
+współczynnik $\alpha>0$, nazywany temperaturą, określa wagę członu entropii względem nagrody, w~związku z tym kontroluje losowość optymalnej polityki. Im większa jest jej wartość, tym silniej premiowana jest eksploracja, natomiast gdy $\alpha \rightarrow 0$, to funkcja celu sprowadza się do \eqref{eq:objective}.
+
+Modyfikacja funkcji celu niesie ze sobą odpowiednie zmiany w funkcjach wartości, które w~algorytmie SAC przyjmują postać miękką (z~ang. \textit{soft}), od której pochodzi nazwa algorytmu. Miękka funkcja wartości stanu jest zdefiniowana poprzez rozszerzenie relacji~\eqref{eq:v-q-relation} o człon entropii
+\begin{equation}
+    V^\pi(s) = \mathbb{E}_{a\sim\pi(\cdot \mid s)}\left[Q^\pi(s,a) - \alpha \log \pi(a \mid s)\right].
+    \label{eq:v-q-relation-sac}
+\end{equation}
+Podstawiając~\eqref{eq:v-q-relation-sac} do~\eqref{eq:bellman-q} dla stanu następnego, otrzymuje się miękkie równanie Bellmana wyrażone wyłącznie przez funkcję wartości akcji
+\begin{equation}
+    Q^{\pi}(s, a) = \mathbb{E}_{s' \sim P(\cdot \mid s, a),\; a' \sim \pi(\cdot \mid s')}
+    \left[ r(s, a, s') + \gamma \left( Q^{\pi}(s', a') - \alpha \log \pi(a' \mid s') \right) \right].
+    \label{eq:bellman-q-sac}
+\end{equation}
+
+Uczenie w algorytmie SAC przebiega poprzez naprzemienne wykonywanie dwóch kroków: miękkiej ewaluacji polityki, polegającej na wyznaczeniu jej funkcji wartości zgodnie z~\eqref{eq:bellman-q-sac}, oraz miękkiej poprawy polityki (z~ang. \textit{soft policy improvement}). Procedurę tę nazywa się miękką iteracją polityki (z~ang. \textit{soft policy iteration})~\cite{haarnoja2018apps}. W~fazie poprawy polityki, dla każdego stanu $s$, algorytm dąży do wyznaczenia rozkładu, który możliwie najdokładniej odzwierciedla rozkład wykładniczy względem wartości $Q$
+\begin{equation}
+    \pi_{\text{new}} = \arg\min_{\pi' \in \Pi} D_{\mathrm{KL}} \left(
+    \pi'(\cdot \mid s) \;\middle\|\;
+    \frac{\exp\left(\frac{1}{\alpha} Q^{\pi_{\text{old}}}(s, \cdot)\right)}
+    {Z^{\pi_{\text{old}}}(s)} \right),
+    \label{eq:soft-policy-improvement}
+\end{equation}
+gdzie $D_{\mathrm{KL}}$ oznacza dywergencję Kullbacka--Leiblera, czyli
+miarę różnicy rozkładów prawdopodobieństwa, $\Pi$ -- rodzinę wszystkich możliwych do reprezentowania polityk, $Z^{\pi_{\text{old}}}(s)$ -- stałą normalizującą, a $\alpha$ -- współczynnik kontrolujący eksplorację. Im wyższa jest jego wartość, tym rozkład jest bardziej płaski. 
+
+W praktyce funkcję wartości akcji aproksymuje się siecią neuronową $Q_\phi(s, a)$, nazywaną krytykiem, a politykę -- siecią $\pi_\theta(a \mid s)$, nazywaną aktorem. Krytyk jest uczony na przejściach przechowywanych w buforze powtórek $\mathcal{D}$, do którego trafia każde przejście $(s, a, r, s', d)$ zebrane podczas interakcji ze środowiskiem, gdzie $d \in \{0,1\}$ wskazuje, czy $s'$ jest stanem terminalnym. W każdym kroku uczenia z~bufora losuje się minipartię przejść, a~parametry krytyka dobiera się w taki sposób, aby zminimalizować błąd miękkiego równania Bellmana~\eqref{eq:bellman-q-sac}
+\begin{equation}
+    J_Q(\phi) = \mathbb{E}_{(s, a, r, s', d) \sim \mathcal{D}} \left[
+    \frac{1}{2} \left( Q_\phi(s, a) - \hat{Q} \right)^2 \right],
+    \label{eq:soft-bellman-loss}
+\end{equation}
+gdzie $\hat{Q}$ oznacza cel uczenia, czyli jednopróbkowe oszacowanie prawej strony~\eqref{eq:bellman-q-sac} wyznaczone na podstawie przejścia $(s, a, r, s', d)$. 
+
+W praktyce, krok poprawy~\eqref{eq:soft-policy-improvement} realizuje się przez minimalizację funkcji straty aktora, która po rozpisaniu dywergencji KL i~pominięciu stałej normalizującej $Z$, niezależnej od parametrów polityki, przyjmuje postać
+\begin{equation}
+    J_\pi(\theta) = \mathbb{E}_{s \sim \mathcal{D}} \left[
+    \mathbb{E}_{a \sim \pi_\theta(\cdot \mid s)} \left[
+    \alpha \log \pi_\theta(a \mid s) - Q_\phi(s, a) \right] \right].
+    \label{eq:sac-policy-loss}
+\end{equation}
+W miejsce dokładnej funkcji $Q^{\pi_{\text{old}}}$ z~\eqref{eq:soft-policy-improvement} wykorzystuje się jej aproksymację $Q_\phi$. Minimalizując tę funkcję, aktor uczy się wybierać akcje wysoko oceniane przez krytyka, a~człon $\alpha \log \pi_\theta$ przeciwdziała nadmiernemu zawężeniu rozkładu.
+
+Praktyczna realizacja algorytmu obejmuje kilka dodatkowych mechanizmów. Jednym z nich jest zastosowanie dwóch niezależnych sieci krytyka $Q_{\phi_1}$ i $Q_{\phi_2}$, z~których przy wyznaczaniu celu uczenia wykorzystuje się mniejsze oszacowanie, co ogranicza systematyczne zawyżanie wartości~\cite{fujimoto2018approx}. Kolejnym istotnym elementem architektury są sieci docelowe o parametrach $\bar\phi_1$ i~$\bar\phi_2$, które są aktualizowane jako powolna średnia krocząca parametrów głównych sieci krytyka. Zastosowanie tego mechanizmu stabilizuje proces uczenia, zapobiegając gwałtownym zmianom wartości docelowej podczas aktualizacji wag. W efekcie cel $\hat{Q}$ w~funkcji straty~\eqref{eq:soft-bellman-loss} przyjmuje postać~\cite{haarnoja2018apps}
+\begin{equation}
+    \hat{Q} = r + \gamma (1 - d) \left( \min_{i=1,2} Q_{\bar\phi_i}(s', a')
+    - \alpha \log \pi_\theta(a' \mid s') \right), 
+    \qquad a' \sim \pi_\theta(\cdot \mid s'),
+    \label{eq:sac-target}
+\end{equation}
+gdzie czynnik $(1 - d)$ zeruje wartość stanu następnego, gdy $s'$ jest stanem terminalnym. Mniejsze z oszacowań obu krytyków wykorzystuje się również w~funkcji straty aktora~\eqref{eq:sac-policy-loss}, przy czym wyznaczają je bieżące sieci $Q_{\phi_1}$ i $Q_{\phi_2}$, a nie sieci docelowe.
+
+Temperatura $\alpha$ jest dobierana automatycznie podczas uczenia w taki sposób, aby średnia entropia polityki utrzymywała się na zadanym poziomie docelowym, określonym jako $-\dim(\mathcal{A})$~\cite{haarnoja2018apps}. Pozwala to uniknąć kosztownego doboru tego parametru osobno dla każdego zadania. Wartości hiperparametrów algorytmu SAC zastosowanych w~niniejszej pracy przedstawiono w dalszym rozdziale.
+
+\subsection{Proximal Policy Optimization}
+Proximal Policy Optimization (PPO)~\cite{schulman2017ppo}, podobnie jak SAC, jest bezmodelowym algorytmem typu aktor--krytyk. Jednak w przeciwieństwie do SAC, PPO działa w~trybie \textit{on-policy}. Ogranicza on występowanie jednego z istotnych problemów klasycznych algorytmów RL opartych na gradiencie polityki (z~ang. \textit{policy gradient}), w których parametry polityki aktualizuje się w~kierunku gradientu oczekiwanego zwrotu~\eqref{eq:objective}: niestabilności uczenia spowodowanej zbyt dużymi zmianami polityki podczas jednej aktualizacji. 
+
+Podstawą działania algorytmu PPO jest stosunek prawdopodobieństw (z~ang. \textit{probability ratio}) wyboru danej akcji przez nową i przez starą politykę~\cite{schulman2017ppo}
+\begin{equation}
+    \rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}.
+    \label{eq:prob-ratio-ppo}
+\end{equation}
+Wartość $\rho_t(\theta) > 1$ oznacza, że nowa polityka przypisuje akcji $a_t$ większe prawdopodobieństwo niż polityka poprzednia, wartość $\rho_t(\theta) < 1$ -- mniejsze, a $\rho_t(\theta) = 1$ -- że prawdopodobieństwo tej akcji nie uległo zmianie. W~artykule~\cite{schulman2017ppo} stosunek oznaczono $r_t(\theta)$, w~niniejszej pracy przyjęto $\rho_t(\theta)$, ponieważ $r_t$ oznacza nagrodę.
+
+Drugim kluczowym elementem algorytmu PPO jest funkcja przewagi (z~ang. \textit{advantage function}), określająca, o~ile wybór akcji $a$ w~stanie $s$ jest lepszy od przeciętnego zachowania polityki w~tym stanie
+\begin{equation}
+    A^{\pi}(s, a) = Q^{\pi}(s, a) - V^{\pi}(s).
+    \label{eq:advantage}
+\end{equation}
+Dodatnia wartość przewagi oznacza, że akcja okazała się lepsza niż wynikałoby z oczekiwań wobec polityki, a ujemna -- że gorsza. W algorytmie PPO wykorzystuje się jej oszacowanie $\hat{A}_t$, wyznaczane na podstawie trajektorii zebranych bieżącą polityką oraz wartości stanów przewidywanych przez krytyka $V_\phi$. W praktyce stosuje się w tym celu uogólnione szacowanie przewagi (z~ang. \textit{generalized advantage estimation}, GAE)~\cite{schulman2015gae}, w którym przewagę wyraża się jako ważoną sumę błędów różnicy czasowej~\eqref{eq:td-error}:
+\begin{equation}
+    \hat{A}_t = \sum_{l=0}^{\infty} (\gamma \lambda)^{l} \, \delta_{t+l},
+    \label{eq:gae}
+\end{equation}
+gdzie $\lambda \in [0, 1]$ określa kompromis między obciążeniem a wariancją oszacowania.
+
+Punktem wyjścia jest zastępcza funkcja celu $\hat{\mathbb{E}}_t\left[\rho_t(\theta) \cdot \hat{A}_t\right]$. Sama maksymalizacja tego wyrażenia doprowadziłaby do sytuacji, w której polityka mogłaby zbyt silnie zmienić prawdopodobieństwa akcji podczas jednej aktualizacji. Kluczowym mechanizmem PPO jest zastosowanie funkcji celu z obcinaniem (z~ang. \textit{clipped surrogate objective})~\cite{schulman2017ppo}
+\begin{equation}
+    L^{\operatorname{clip}}(\theta) = \hat{\mathbb{E}}_t \left[ \min \left( \rho_t(\theta)\hat{A}_t, \operatorname{clip}(\rho_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t \right) \right],
+    \label{eq:clipped-objective-ppo}
+\end{equation}
+gdzie $\epsilon$ to hiperparametr, typowo równy 0,2, a $\hat{\mathbb{E}}_t$ to średnia empiryczna po krokach z zebranej partii danych. Obcinanie sprawia, że zmiana $\rho_t(\theta)$ poza przedział $[1-\epsilon, 1+\epsilon]$ nie zwiększa już wartości celu, przez co znika zachęta do nadmiernej zmiany polityki. Minimum gwarantuje natomiast, że cel pozostaje pesymistycznym oszacowaniem. Obcinanie usuwa zysk z nadmiernej zmiany, ale nie usuwa kary, gdy zmiana pogarsza wynik. W ten sposób PPO w~przybliżeniu utrzymuje nową politykę w obszarze zaufania (z~ang. \textit{trust region}) wokół polityki poprzedniej, co pozwala wykonać kilka epok aktualizacji na tej samej partii danych.
+
+Równolegle uczony jest krytyk $V_\phi$ poprzez minimalizację błędu kwadratowego względem wartości docelowych wyznaczonych z zebranych trajektorii. Do funkcji celu dodaje się ponadto premię za entropię polityki, wspierającą eksplorację~\cite{schulman2017ppo}. Wartości hiperparametrów algorytmu PPO zastosowanych w niniejszej pracy przedstawiono w kolejnym rozdziale.
+
+\subsection{Kształtowanie nagrody i dobór stanów początkowych}
+\label{subsec:reward-shaping}
+
+Nagroda stanowi jedyną informację zwrotną dostępną agentowi, dlatego jej postać w istotny sposób wpływa na przebieg i skuteczność uczenia. W wielu zadaniach robotycznych, w tym w manipulacji obiektami, najprostszą postacią nagrody jest nagroda rzadka (z~ang. \textit{sparse reward}), przyznawana wyłącznie po pomyślnym wykonaniu zadania.
+
+Podstawowym problemem jest eksploracja środowiska. Nagroda rzadka niesie jedynie informację o tym, czy zadanie zostało wykonane, a osiągnięcie sukcesu wymaga długiej sekwencji precyzyjnych akcji, takich jak zbliżenie chwytaka do obiektu, jego uchwycenie i podniesienie. Przy losowej eksploracji w ciągłej  przestrzeni akcji taka sekwencja niemal nigdy nie zostaje wykonana. W efekcie agent przez długi czas nie obserwuje żadnej niezerowej nagrody. Nie otrzymuje więc informacji, czy jego działania przybliżają go do celu, i nie dysponuje sygnałem, na podstawie którego mógłby się uczyć.
+
+Typowym rozwiązaniem tego problemu jest kształtowanie nagrody (z~ang. \textit{reward shaping}), polegające na rozszerzeniu nagrody za wykonanie zadania o dodatkowe składniki, które dostarczają agentowi informacji o postępie w kolejnych krokach. W ten sposób otrzymaną nagrodę nazywa się gęstą (z~ang. \textit{dense reward}) lub kształtowaną (z~ang. \textit{shaped reward}). W zadaniach manipulacji składniki nagrody kształtowanej mogą obejmować na przykład karę proporcjonalną do odległości chwytaka od obiektu, premię za jego uchwycenie lub karę za nadmierne wartości akcji, zniechęcającą do gwałtownych ruchów. Dodatkowe składniki nagrody zmieniają jednak samo zadanie optymalizacji: polityka maksymalizująca nagrodę kształtowaną nie musi odpowiadać polityce optymalnej dla pierwotnego celu. W zadaniach manipulacji typowe przejawy tego zjawiska to zatrzymanie się chwytaka tuż przy obiekcie, gdy premia za bliskość jest pewna, a próba chwytu wiąże się z ryzykiem niepowodzenia, oraz cykliczne zbliżanie się do celu i oddalanie od niego, jeśli nagroda premiuje samo zbliżanie, nie karząc za oddalanie. Nasuwa się zatem pytanie, czy możliwe jest takie kształtowanie nagrody, które przyspiesza proces uczenia, ale nie zmienia przy tym polityki optymalnej?
+
+Odpowiedzi na to pytanie udzielili Ng i~in.~\cite{ng1999reward}, którzy wykazali, że warunek ten spełnia kształtowanie nagrody oparte na potencjale (z~ang. \textit{potential-based reward shaping}, PBRS). W~tym podejściu dodatkowy składnik nagrody ma postać różnicy wartości funkcji potencjału $\Phi$, zależnej wyłącznie od stanu:
+\begin{equation}
+    F(s, s') = \gamma \Phi(s') - \Phi(s),
+    \label{eq:pbrs}
+\end{equation}
+gdzie $s'$ oznacza stan następny, a~$\gamma$ to współczynnik dyskontowania z~\eqref{eq:return}. Przy zerowym potencjale stanów terminalnych zdyskontowana suma składników~\eqref{eq:pbrs} wzdłuż trajektorii redukuje się do $-\Phi(s_0)$. Tym samym całkowity zwrot zmienia się jedynie o~stałą zależną od stanu początkowego~$s_0$, co gwarantuje niezmienność polityki optymalnej.
+
+%NOWY AKAPIT
+Gwarancja ta dotyczy jednak polityki optymalnej, a~nie przebiegu uczenia przy ograniczonej liczbie interakcji. W~praktyce stosowana jest również prostsza postać nagrody gęstej, zdefiniowanej bezpośrednio jako ujemny koszt stanu, np. odległości od obiektu lub celu. Zależność nagrody wyłącznie od bieżącego stanu zapobiega oscylacjom wokół celu, a~ujemne wartości w~krokach pośrednich wymuszają szybkie ukończenie zadania. odejście to nie gwarantuje niezmienności polityki optymalnej i jest wrażliwe na dobór wag. Jego porównanie z PBRS w rozważanym zadaniu przedstawiono w podrozdziale~\ref{subsec:nagroda}.
+
+Nawet przy nagrodzie kształtowanej uczenie zadań wieloetapowych o~długim horyzoncie pozostaje wyzwaniem. Ponieważ epizody rozpoczynają się w~stanach odległych od celu, agent rzadko odwiedza stany odpowiadające końcowym etapom zadania, przez co uczy się ich bardzo wolno. Jednym ze sposobów przeciwdziałania temu problemowi jest modyfikacja rozkładu stanów początkowych $\rho_0$, polegająca na rozpoczynaniu części epizodów w~pobliżu celu. Pozwala to agentowi regularnie osiągać sukces i~otrzymywać nagrodę za końcową fazę ruchu, podczas gdy starty ze standardowego rozkładu zapewniają naukę całego zadania od początku. Rozwinięcie tej idei stanowi mechanizm \textit{reverse curriculum} zaproponowany przez Florensa i~in.~\cite{florensa2018curriculum}.
+
+\section{Uczenie przez naśladowanie}
+\label{sec:imitation-learning}
+Uczenie przez naśladowanie (z~ang. \textit{imitation learning}) stanowi jedno z wiodących podejść do uczenia polityk we współczesnej robotyce. W przeciwieństwie do uczenia ze wzmocnieniem, podejście to nie wymaga projektowania funkcji nagrody, a optymalizacja polityki polega na bezpośrednim odwzorowywaniu trajektorii zademonstrowanych przez eksperta. Demonstracje mogą pochodzić od człowieka, np. w postaci teleoperacji robota w symulacji lub w rzeczywistości, bądź od eksperta programowego, takiego jak ręcznie zaprojektowany kontroler realizujący zadanie. 
+
+Wśród podejść uczenia przez naśladowanie wyróżnia się trzy główne podejścia:
+\begin{itemize}
+    \item klonowanie zachowania (z~ang. \textit{behavior cloning}) -- podejście wykorzystujące metodę nadzorowanego uczenia polityki. Bazuje na parach obserwacja--akcja pochodzących z demonstracji. Polega na bezpośrednim kopiowaniu obserwowanego zachowania. Jest to jedno z najprostszych i najczęściej stosowanych podejść,
+    \item odwrotne uczenie ze wzmocnieniem (z~ang. \textit{inverse reinforcement learning}, IRL) -- proces, w~którym na podstawie trajektorii eksperta rekonstruuje się funkcję nagrody wyjaśniającą jego zachowanie, aby na jej podstawie zoptymalizować politykę agenta metodami RL,
+    \item interaktywne uczenie przez naśladowanie (z~ang. \textit{interactive imitation learning}) -- metoda polegająca na dynamicznym i~iteracyjnym pozyskiwaniu demonstracji od eksperta wyłącznie dla tych stanów, które agent faktycznie odwiedza w trakcie uczenia, co zapobiega propagacji błędów predykcji.
+\end{itemize}
+
+Klonowanie zachowania ma jednak dwie istotne wady. Pierwszą jest kumulacja błędów (z~ang. \textit{compounding errors}): polityka uczona jest wyłącznie na stanach z~demonstracji, a~każdy jej błąd podczas działania przenosi agenta do stanów spoza tego rozkładu, w~których kolejne błędy są bardziej prawdopodobne~\cite{ross2011dagger}. Drugą jest trudność odwzorowania demonstracji wielomodalnych, w~których to samo zadanie wykonywane jest na kilka sposobów -- polityka uczona przez minimalizację błędu średniokwadratowego uśrednia wówczas te warianty. W~niniejszej pracy wykorzystano metodę klonowania zachowania Diffusion Policy (DP)~\cite{chi2023diffusionpolicy}, która przeciwdziała obu tym problemom, co omówiono w~dalszej części rozdziału.
+
+\subsection{Probabilistyczne modele dyfuzyjne}
+\label{sec:ddpm}
+% Rysunek przedstawiający proces w przód i odwrotny
+Probabilistyczne modele dyfuzyjne z odszumianiem (z~ang. \textit{denoising diffusion probabilistic models}, DDPM) należą do grupy modeli generatywnych~\cite{ho2020ddpm}. Uczą się one rozkładu prawdopodobieństwa danych i umożliwiają generowanie z niego nowych próbek. W sterowaniu robotem pozwala to reprezentować wiele różnych sposobów wykonania tego samego zadania, zamiast ich uśredniania, jak w~przypadku regresji z błędem średniokwadratowym. Modele DDPM opierają się na dwóch procesach: ustalonym procesie w~przód, stopniowo zaszumiającym dane oraz uczonym procesie odwrotnym, polegającym na ich odszumianiu.
+
+Proces w przód (z~ang. \textit{forward process}) polega na iteracyjnym dodawaniu szumu gaussowskiego do oryginalnej próbki danych $x_0$. Proces ten jest łańcuchem Markowa~\cite{ho2020ddpm}; przekształcenie w kroku $k$ zależy wyłącznie od próbki z kroku poprzedniego $x_{k-1}$. Jest on przy tym ustalony, tzn. nie zawiera parametrów podlegających uczeniu
+\begin{equation}
+    x_k = \sqrt{1 - \beta_k}\, x_{k-1} + \sqrt{\beta_k}\, \varepsilon_k,
+    \qquad \varepsilon_k \sim \mathcal{N}(0, I).
+    \label{eq:forward-step}
+\end{equation}
+Ciąg parametrów $(\beta_1, \beta_2, \dots, \beta_K)$, gdzie $\beta_k \in (0, 1)$, nazywany jest harmonogramem wariancji (z~ang. \textit{variance schedule}). Wielokrotne zastosowanie~\eqref{eq:forward-step} sprowadza się do sumy niezależnych zmiennych gaussowskich, która również ma rozkład normalny. Pozwala to uzyskać próbkę z dowolnego kroku $k$ za pomocą jednego przekształcenia, bez wykonywania kroków pośrednich
+\begin{equation}
+    x_k = \sqrt{\bar\alpha_k} x_0 + \sqrt{1 - \bar\alpha_k} \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I),
+    \label{eq:forward-closed}
+\end{equation}
+gdzie $\bar\alpha_k = \prod_{i=1}^{k}(1 - \beta_i)$ określa, jaka część sygnału pierwotnej próbki pozostaje po $k$ krokach. Wielkość ta nie jest w żadnym stopniu związana z temperaturą $\alpha$ algorytmu SAC. Ponieważ wartość $\bar\alpha_k$ maleje wraz z $k$, informacja o oryginalnej próbce ulega zatarciu. Przy odpowiednio dobranej liczbie kroków $K$ i harmonogramie wariancji, rozkład $x_K$ staje się niemal nieodróżnialny od standardowego rozkładu normalnego $\mathcal{N}(0, I)$. 
+
+Proces odwrotny (z~ang. \textit{reverse process}) polega na stopniowym przekształcaniu czystego szumu $x_K$ w próbkę danych $x_0$. W odróżnieniu od procesu w~przód nie jest on znany, dlatego aproksymuje się go siecią neuronową, nazywaną siecią odszumiającą~\cite{ho2020ddpm}. Sieć $\varepsilon_\psi(x_k, k)$ o parametrach $\psi$ uczy się przewidywać dodany szum $\varepsilon$ na podstawie zaszumionej próbki $x_k$ i numeru kroku $k$. Funkcja straty sieci $\varepsilon_\psi$ jest zdefiniowana jako
+\begin{equation}
+    \mathcal{L}(\psi) = \mathbb{E}_{x_0, k, \varepsilon}\left[\left\| \varepsilon - \varepsilon_\psi\left( \sqrt{\bar\alpha_k} x_0 + \sqrt{1 - \bar\alpha_k} \varepsilon, k\right) \right\|^2 \right],
+    \label{eq:ddpm-loss}
+\end{equation}
+gdzie $x_0$ to próbka z danych uczących, $k$ jest losowane jednostajnie ze zbioru $\{1, 2, \dots, K\}$, a $\varepsilon \sim \mathcal{N}(0, I)$. Ponadto $x_k$ oznacza zaszumioną próbkę z~\eqref{eq:forward-closed}.
+
+Generowanie nowej próbki rozpoczyna się od czystego szumu $x_K \sim \mathcal{N}(0, I)$. W każdym kolejnym kroku sieć odszumiająca przewiduje szum dodany do próbki $x_k$, a następnie na tej podstawie wyznaczana jest próbka $x_{k-1}$. W metodzie DDPM do każdego kroku, z wyjątkiem ostatniego, dodaje się niewielki losowy szum, dzięki czemu proces generowania pozostaje stochastyczny. Po wykonaniu $K$ kroków otrzymuje się próbkę $x_0$, odpowiadającą rozkładowi danych uczących.
+
+Wadą takiego podejścia jest wysoki koszt obliczeniowy. Wygenerowanie jednej próbki wymaga $K$ kolejnych wywołań sieci, a typowe wartości $K$ sięgają setek kroków. Rozwiązaniem tego problemu jest metoda DDIM (z~ang. \textit{denoising diffusion implicit models})~\cite{song2021ddim}. Jej autorzy zauważyli, że funkcja straty zdefiniowana w równaniu~\eqref{eq:ddpm-loss} zależy wyłącznie od rozkładu brzegowego $x_k$ opisanego postacią zamkniętą~\eqref{eq:forward-closed}, a~nie od tego, czy proces w przód jest łańcuchem Markowa. Pozwala to na zdefiniowanie alternatywnego, niemarkowskiego procesu zaszumiania, który prowadzi do identycznego rozkładu $x_k$. Główną zaletą takiego podejścia jest to, że metoda DDIM wykorzystuje dokładnie tę samą, już wytrenowaną sieć odszumiającą $\varepsilon_\psi$. Zmianie ulega jedynie proces odszumiania podczas generowania nowych próbek. Ponieważ proces nie musi być łańcuchem Markowa, generowanie można prowadzić na podciągu kroków, np. co dziesiątym z~$K$, zamiast na wszystkich, co bezpośrednio skraca czas generowania. Ponadto, zamiast dodawać w każdym kroku losowy szum, można wyzerować wariancję przejścia. Proces odszumiania staje się wówczas deterministyczny: ten sam szum początkowy $x_K$ prowadzi zawsze do tej samej próbki $x_0$, przy niewielkiej utracie jakości nawet przy niewielkiej liczbie kroków.
+
+\subsection{Diffusion Policy}
+\label{subsec:diffusion-policy}
+Diffusion Policy jest metodą klonowania zachowania~\ref{sec:imitation-learning}, w której polityka jest reprezentowana przez warunkowy model dyfuzyjny. Podobnie jak modele generujące obrazy na podstawie opisu tekstowego, Diffusion Policy jest modelem warunkowym, w~którym proces generowania określają obserwacje~\cite{chi2023diffusionpolicy}. Pozwala to na bezpośrednie odwzorowanie stanu wizualnego lub fizycznego środowiska na odpowiednie zachowanie agenta. Próbka danych $x_0$~\ref{sec:ddpm} jest tu reprezentowana przez pożądaną sekwencję akcji, a~sieć odszumiająca w każdym kroku $k$ uwzględnia obserwacje $O$ jako globalny kontekst: $\varepsilon_\psi(A^k, O, k)$. Uczenie sieci przebiega według wzoru~\eqref{eq:ddpm-loss} na podstawie par (akcja, obserwacja) pochodzących z demonstracji z dodatkowym parametrem $O$. 
+
+Proces generowania sekwencji akcji opiera się na trzech horyzontach: 
+\begin{itemize}
+    \item $T_o$ -- horyzont obserwacji, określający liczbę obserwacji, na podstawie których sieć warunkuje przewidywaną sekwencję akcji,
+    \item $T_p$ -- horyzont predykcji, definiujący liczbę akcji generowanych przez model,
+    \item $T_a$ -- horyzont wykonania ($T_a \leq T_p$), określający, ile spośród $T_p$ przewidzianych akcji zostaje wykonanych.
+\end{itemize}
+Po wykonaniu pierwszych $T_a$ akcji model ponownie generuje sekwencję akcji na podstawie aktualnych obserwacji (z~ang. \textit{receding horizon}). 
+Opisany mechanizm odpowiada idei regulacji predykcyjnej (z~ang. \textit{model predictive control}, MPC): plan wyznaczany jest na dłuższym horyzoncie, wykonywany jest jedynie jego początek, a następnie plan jest wyznaczany ponownie na podstawie nowych obserwacji. Pozwala to polityce reagować na zmiany w środowisku przy jednoczesnym zachowaniu spójności generowanego ruchu~\cite{chi2023diffusionpolicy}.
+
+Przewidywanie całych sekwencji akcji ma istotne znaczenie w przypadku wielomodalnych demonstracji. Kolejne akcje w obrębie sekwencji pochodzą z jednej próbki modelu, a więc odpowiadają jednemu sposobowi wykonania zadania. Gdyby każda akcja była generowana niezależnie, polityka mogłaby w kolejnych krokach przełączać się między różnymi trybami zachowania obecnymi w demonstracjach, co prowadziłoby do niespójnego ruchu. Ponadto wykonywanie sekwencji akcji zmniejsza liczbę decyzji podejmowanych przez politykę, ograniczając zjawisko kumulacji błędów opisane w podrozdziale~\ref{sec:imitation-learning}. Dobór horyzontu wykonania $T_a$ stanowi przy tym kompromis: zbyt długi ogranicza zdolność polityki do reagowania na zmiany w środowisku, a zbyt krótki osłabia spójność czasową ruchu.
+
+W oryginalnej pracy~\cite{chi2023diffusionpolicy} zaproponowano dwie architektury sieci odszumiającej: jednowymiarową sieć splotową (z~ang. \textit{convolutional neural network}, CNN) o architekturze U-Net~\cite{ronneberger2015unet} oraz sieć opartą na architekturze transformera~\cite{vaswani2017attention}.
+Wariant splotowy (U-Net 1D) wykorzystuje operację splotu działającą wzdłuż osi czasu sekwencji akcji, a~obserwacje i~numer kroku dyfuzji przekazuje się do sieci przez modulację FiLM~\cite{perez2017film}. Z kolei wariant oparty na architekturze transformera przetwarza sekwencję akcji jako ciąg tokenów, a obserwacje dołącza się poprzez mechanizm uwagi (z~ang. \textit{attention}). Według autorów~\cite{chi2023diffusionpolicy} wariant splotowy osiąga dobre wyniki w~większości zadań bez konieczności strojenia hiperparametrów, dlatego w~niniejszej pracy wykorzystano ten wariant. Szczegóły dotyczące implementacji znajdują się w~sekcji~\ref{subsec:dp-config}.
+
+\section{Kinematyka manipulatora}
+Polityki rozważane w niniejszej pracy generują akcje w~postaci przyrostów pozycji efektora w~przestrzeni kartezjańskiej, natomiast sterowanie robotem odbywa się na poziomie jego przegubów. Przekształcenie akcji w polecenia dla napędów wymaga zatem rozwiązania zadania kinematyki manipulatora. Wykorzystany manipulator Franka FR3 ma siedem stopni swobody, a~więc jest redundantny, tzn. ma więcej stopni swobody, niż wymaga zadanie pozycjonowania efektora obejmujące jego pozycję i~orientację. W tym podrozdziale przedstawiono zależności kinematyki prostej, jakobian manipulatora oraz metodę kinematyki odwrotnej wykorzystaną we wspólnym torze sterowania. Omówiono także wybór przestrzeni akcji w~zadaniach manipulacji.
+
+\subsection{Kinematyka prosta i jakobian}
+%% FK, jakobian geometryczny
+Kinematyka jest odwzorowaniem wektora współrzędnych przegubowych $q \in \mathbb{R}^7$ w pozę efektora (pozycja i~orientacja). Jest zdefiniowana jako przekształcenie
+\begin{equation}
+    K: \mathbb{Q} \rightarrow \mathrm{SE}(3),
+    \label{eq:kinematyka-odwzorowanie}
+\end{equation}
+gdzie $\mathbb{Q}$ oznacza przestrzeń przegubową, a $\mathrm{SE}(3)$ to specjalna grupa euklidesowa, która w robotyce pełni rolę przestrzeni zadaniowej.
+Przekształcenie to wyraża się iloczynem macierzy kolejnych ogniw oraz stałej macierzy narzędzia
+\begin{equation}
+    K(q) = A_0^1(q_1)\,A_1^2(q_2) \cdots A_{6}^{7}(q_7)\,A_7^{e},
+    \label{eq:kinematyka-zapis-macierzowy}
+\end{equation}
+gdzie $A_{i-1}^i(q_i) \in \mathrm{SE}(3)$ jest macierzą przekształcenia jednorodnego, opisującą położenie i~orientację układu współrzędnych $\{i\}$, związanego z $i$-tym ogniwem, względem układu poprzedniego $\{i-1\}$, natomiast $A_7^{e}$ opisuje stałe przekształcenie z~układu ostatniego ogniwa do punktu sterowanego narzędzia (z~ang. \textit{tool center point}, TCP), położonego między palcami chwytaka. Zgodnie z~konwencją Denavita--Hartenberga macierz przekształcenia dla przegubu obrotowego ma postać~\cite{tchon2018robotyka}
+\begin{equation}
+    A_{i-1}^i(q_i) = \mathrm{Rot}(Z, q_i)\,\mathrm{Trans}(Z, d_i)\,
+    \mathrm{Trans}(X, a_i)\,\mathrm{Rot}(X, \alpha_i),
+    \label{eq:kinematyka-dh}
+\end{equation}
+gdzie $d_i$, $a_i$ i $\alpha_i$ są stałymi parametrami geometrycznymi ogniwa.
+
+Jakobian manipulatora $J_M(q)$ opisuje lokalną, liniową zależność między ruchem w przestrzeni przegubowej a ruchem efektora w przestrzeni zadaniowej. W~danej konfiguracji $q$ określa, jak niewielkie zmiany położeń przegubów wpływają na zmianę pozycji i~orientacji efektora. Jest on jakobianem geometrycznym: w~odróżnieniu od jakobianu analitycznego, będącego pochodną kinematyki wyrażonej we współrzędnych, nie zależy od parametryzacji orientacji. Wyznacza się go bezpośrednio z~geometrii łańcucha kinematycznego, a~ruch obrotowy efektora opisuje wektor prędkości kątowej $\omega$~\cite{tchon2018robotyka}
+\begin{equation}
+    J_M(q)\,\dot{q} = \begin{bmatrix} \dot{T} \\ \omega \end{bmatrix},
+    \qquad J_M(q) \in \mathbb{R}^{6 \times 7},
+    \label{eq:jakobian-manipulatora}
+\end{equation}
+gdzie $\dot{T}$ to prędkość liniowa efektora, a $\omega$ jego prędkością kątową.  
+Jakobian manipulatora można zapisać kolumnami, $J_M(q) = \left[ J_{M1}(q), J_{M2}(q), \dots, J_{M7}(q) \right]$, przy czym kolumna $J_{Mi}(q)$ opisuje prędkość efektora wywołaną ruchem $i$-tego przegubu. Dla przegubu obrotowego ma ona postać~\cite{tchon2018robotyka}
+\begin{equation}
+    J_{Mi}(q) =
+    \begin{bmatrix}
+        R_0^{i-1} e_3 \times \left( T_0^{e} - T_0^{i-1} \right) \\
+        R_0^{i-1} e_3
+    \end{bmatrix},
+    \label{eq:jakobian-kolumna}
+\end{equation}
+gdzie $R_0^{i-1} e_3$ -- trzecia kolumna macierzy obrotu $R_0^{i-1}$ -- jest wersorem osi obrotu $i$-tego przegubu, a~$T_0^{i-1}$ i $T_0^{e}$ oznaczają położenia odpowiednio początku układu $\{i-1\}$ oraz punktu TCP, wyrażone w układzie podstawowym.
+
+Mnożąc obie strony zależności~\eqref{eq:jakobian-manipulatora} przez krótki odstęp czasu $\Delta t$, otrzymuje się dla niewielkich przyrostów położeń przegubów $\Delta q$ przybliżenie
+\begin{equation}
+    J_M(q)\,\Delta q \approx
+    \begin{bmatrix} \Delta T \\ \Delta\varphi \end{bmatrix},
+    \label{eq:jakobian-przyrosty}
+\end{equation}
+gdzie $\Delta T$ oznacza przyrost pozycji efektora, a~$\Delta\varphi$ -- mały obrót efektora zapisany w postaci wektora obrotu.
+
+Ponieważ manipulator ma siedem stopni swobody, a pozę efektora opisuje sześć wielkości, zależność~\eqref{eq:jakobian-przyrosty} ma nieskończenie wiele rozwiązań $\Delta q$. Różnią się one o ruch w jądrze jakobianu, tzw. przestrzeni ruchu własnego, który nie zmienia pozy efektora~\cite{tchon2018robotyka}.
+
+Konfiguracja $q$ jest osobliwa, gdy $\operatorname{rank} J_M(q) < 6$~\cite{tchon2018robotyka}. Efektor traci wówczas możliwość ruchu w~pewnych kierunkach, a~w~pobliżu takiej konfiguracji ruch w tych kierunkach wymaga bardzo dużych prędkości przegubowych. Oba zjawiska trzeba uwzględnić przy rozwiązywaniu odwrotnego zadania kinematyki. 
+
+\subsection{Kinematyka odwrotna metodą tłumionych najmniejszych kwadratów}
+
+Odwrotne zadanie kinematyki polega na wyznaczeniu położeń przegubów $q$, przy których efektor osiąga zadaną pozę. Sprowadza się to do rozwiązania równania $K(q) = Y_d$ względem $q$, gdzie $Y_d \in \mathrm{SE}(3)$ oznacza zadaną pozę efektora~\cite{tchon2018robotyka}. Równanie jest nieliniowe, a~dla manipulatora redundantnego ma nieskończenie wiele rozwiązań. W takiej sytuacji stosuje się metody numeryczne oparte na jakobianie. W niniejszej pracy zadanie kinematyki odwrotnej rozwiązuje się metodą przyrostową. W~każdym kroku sterowania wyznacza się przyrost $\Delta q$, redukujący błąd między pozą bieżącą a~zadaną. Błąd ten definiuje się jako
+\begin{equation}
+    e(q) =
+    \begin{bmatrix}
+        T_d - T(q) \\
+        \log\!\left( R_d\, R(q)^T \right)^{\vee}
+    \end{bmatrix},
+    \label{eq:blad-pozy}
+\end{equation}
+gdzie $T(q)$ i~$R(q)$ oznaczają pozycję i~orientację efektora wyznaczone z kinematyki $K(q)$, $T_d$ i~$R_d$ -- ich wartości zadane, a operator $\log(\cdot)^{\vee}$ przekształca macierz obrotu w~wektor obrotu. Podstawiając~\eqref{eq:blad-pozy} w miejsce prawej strony przybliżenia~\eqref{eq:jakobian-przyrosty}, otrzymuje się układ równań
+\begin{equation}
+    J_M(q)\,\Delta q = e(q),
+    \label{eq:ik-uklad}
+\end{equation}
+złożony z sześciu równań z siedmioma niewiadomymi. Po jego rozwiązaniu konfigurację aktualizuje się zgodnie z~$q \leftarrow q + \Delta q$.
+
+Ponieważ jakobian jest macierzą prostokątną, klasyczna odwrotność dla niego nie istnieje. Dlatego w celu wyznaczenia rozwiązania stosuje się pseudoodwrotność według metody Moore’a--Penrose’a~\cite{tchon2018robotyka}
+\begin{equation}
+    A^{P\#} = A^T(AA^T)^{-1}.
+    \label{eq:moore-penrose}
+\end{equation}
+Po podstawieniu do~\eqref{eq:ik-uklad} otrzymuje się
+\begin{equation}
+    \Delta q = J_M^T(J_M J_M^T)^{-1}e(q).
+    \label{eq:ik-moore-penrose}
+\end{equation}
+Wygodnym narzędziem analizy odwrotnego zadania kinematyki jest rozkład jakobianu według wartości osobliwych (z~ang. \textit{singular value decomposition}, SVD)~\cite{tchon2018robotyka} 
+\begin{equation}
+    J_M(q) = U \Sigma V^T, \qquad
+    \Sigma = \begin{bmatrix} \operatorname{diag}(\sigma_1, \dots, \sigma_6) & 0 \end{bmatrix},
+    \label{eq:svd}
+\end{equation}
+gdzie $U \in \mathbb{R}^{6 \times 6}$ i $V \in \mathbb{R}^{7 \times 7}$ są macierzami ortogonalnymi, a $\sigma_1 \ge \dots \ge \sigma_6 \ge 0$ -- wartościami osobliwymi jakobianu. Kolumny macierzy $V$ wyznaczają kierunki ruchu w~przestrzeni przegubowej, a kolumny macierzy $U$ -- odpowiadające im kierunki ruchu efektora. Wartość osobliwa $\sigma_i$ określa, w~jakim stopniu ruch przegubów wzdłuż $i$-tego kierunku przekłada się na ruch efektora. 
+
+Pseudoodwrotność jakobianu można wyrazić za pomocą rozkładu~\eqref{eq:svd} jako
+\begin{equation}
+    \Delta q = J_M^{P\#}(q)\, e(q) = \sum_{i=1}^{6} \frac{1}{\sigma_i}\, v_i\, u_i^T e(q),
+    \label{eq:pinv-svd}
+\end{equation} gdzie $u_i$ i $v_i$ oznaczają $i$-te kolumny macierzy $U$ i $W$. W pobliżu konfiguracji osobliwych najmniejsza wartość osobliwa $\sigma_6$ dąży do zera, przez co czynnik $1/\sigma_6$ w~\eqref{eq:pinv-svd} rośnie nieograniczenie, a wraz z nim wyznaczane przyrosty położeń przegubów.
+
+
+W celu wyeliminowania niestabilności występujących w metodzie pseudoodwrotności w otoczeniu konfiguracji osobliwych stosuje się metodę tłumionych najmniejszych kwadratów (z~ang. \textit{damped least squares}, DLS)~\cite{wampler1986dls, nakamura1986dls}. Zamiast dążyć do dokładnego rozwiązania układu~\eqref{eq:ik-uklad}, metoda DLS wprowadza kompromis pomiędzy dokładnością odwzorowania zadanej trajektorii a wielkością generowanych przyrostów współrzędnych przegubowych. Przyrost $\Delta q$ wyznacza się jako minimum funkcji
+\begin{equation}
+    E(\Delta q) = \left\| J_M \Delta q - e \right\|^2 + \lambda^2 \left\| \Delta q \right\|^2,
+    \label{eq:dls-min}
+\end{equation}
+gdzie $\lambda > 0$ jest współczynnikiem tłumienia. Warunkiem koniecznym istnienia minimum jest $\nabla_{\Delta q} E = 0$, prowadzący do układu równań liniowych
+\begin{equation}
+    \left( J_M^T J_M + \lambda^2 I_7 \right) \Delta q = J_M^T e.
+    \label{eq:dls-normalne}
+\end{equation}
+Korzystając z tożsamości
+$\left( J_M^T J_M + \lambda^2 I_7 \right)^{-1} J_M^T = J_M^T \left( J_M J_M^T + \lambda^2 I_6 \right)^{-1}$,
+rozwiązanie można zapisać w postaci
+\begin{equation}
+    \Delta q = J_M^T \left( J_M J_M^T + \lambda^2 I_6 \right)^{-1} e,
+    \label{eq:dls}
+\end{equation}
+wymagającej odwrócenia macierzy o wymiarze $6 \times 6$ zamiast $7 \times 7$.
+
+Wpływ tłumienia najłatwiej przedstawić, podstawiając do~\eqref{eq:dls} rozkład~\eqref{eq:svd}. Otrzymuje się wówczas zależność analogiczną do~\eqref{eq:pinv-svd}:
+\begin{equation}
+    \Delta q = \sum_{i=1}^{6} \frac{\sigma_i}{\sigma_i^2 + \lambda^2}\,
+    v_i\, u_i^T e(q),
+    \label{eq:dls-svd}
+\end{equation}
+w której czynnik $1/\sigma_i$ zastąpiono przez $\sigma_i / (\sigma_i^2 + \lambda^2)$.
+
+\subsection{Przestrzeń akcji w zadaniu manipulacji}
+\label{sec:przestrzen-akcji}
+Przestrzeń akcji, czyli zbiór $\mathcal{A}$ z definicji procesu decyzyjnego Markowa, definiuje sposób, w jaki wyuczona polityka oddziałuje na manipulator, determinując jednocześnie wymiar problemu decyzyjnego. Jej dobór ma istotny wpływ na efektywność uczenia oraz łatwość powiązania generowanych sygnałów sterujących z celem zadania manipulacji. Przestrzeń akcji decyduje również, jaką część sterowania realizuje polityka, a jaką warstwa niskiego poziomu, przykładowo algorytmy kinematyki odwrotnej czy regulatory przegubowe.
+
+Najczęściej wykorzystywane w~zadaniach manipulacji warianty przestrzeni akcji oraz ich kluczowe właściwości scharakteryzowano poniżej:
+\begin{itemize}
+    \item momenty przegubów -- pełna kontrola nad dynamiką układu, jednak utrudniony proces uczenia wynikający z~silnej nieliniowości i~wrażliwości na parametry dynamiczne manipulatora,
+    \item położenie lub przyrost położenia przegubów -- pominięcie jawnej kinematyki odwrotnej, co wymusza na agencie samodzielne odwzorowanie nieliniowej relacji pomiędzy konfiguracją przegubów a~położeniem efektora w~przestrzeni zadaniowej,
+    \item poza lub przyrost pozy efektora -- bezpośrednie powiązanie akcji z~ruchem w~przestrzeni zadania, lecz wymagające zastosowania algorytmu kinematyki odwrotnej w~warstwie niskiego poziomu.
+\end{itemize}
+
+Autorzy pracy~\cite{martin2019eof} porównali różne przestrzenie akcji w~uczeniu ze wzmocnieniem dla zadań manipulacji z~kontaktem. Wykazali, że sterowanie w~przestrzeni efektora prowadzi do wyższej efektywności próbkowej i~skuteczności niż akcje zdefiniowane w~przestrzeni przegubowej. Należy przy tym zaznaczyć, że w~pracy wykorzystano regulator impedancyjny o~zmiennych parametrach. Choć w~niniejszej pracy nie zastosowano tego typu regulacji, wynik porównania przemawia za zdefiniowaniem akcji w~przestrzeni efektora.
+
+W niniejszej pracy zastosowano przestrzeń akcji opartą na przyroście pozycji efektora, zdefiniowaną jako wektor $a = [\Delta x, \Delta y, \Delta z, g]^T$, gdzie $\Delta x$, $\Delta y$ i~$\Delta z$ oznaczają przyrosty pozycji efektora, a~$g$ -- polecenie chwytaka. Orientacja efektora pozostaje stała. Przyrost pozycji efektora przeliczany jest na zadane konfiguracje przegubów za pomocą opisanej wcześniej metody DLS~\eqref{eq:dls}.
