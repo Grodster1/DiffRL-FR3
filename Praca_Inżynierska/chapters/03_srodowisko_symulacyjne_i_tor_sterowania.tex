@@ -156,7 +156,7 @@ Zaburzenia losowane są z~osobnego strumienia liczb losowych niż pozostałe ele
 \label{sec:tor-sterowania}
 Zadaniem toru sterowania jest przekształcenie akcji wygenerowanej przez politykę w polecenia dla przegubów i palców manipulatora. Jest on wspólny zarówno dla wszystkich analizowanych metod uczenia maszynowego, jak i~dla eksperta programowego wykorzystywanego do gromadzenia demonstracji treningowych dla modelu Diffusion Policy (rys.~\ref{fig:system}). 
 
-Przetwarzanie akcji $a_t = [a_1, a_2, a_3, g]^T \in [-1,1]^4$ w~każdym kroku sterowania przebiega w~następujących etapach:
+Przetwarzanie akcji $a_t = [a_1, a_2, a_3, g]^T \in [-1;\ 1]^4$ w~każdym kroku sterowania przebiega w~następujących etapach:
 \begin{enumerate}
     \item \textbf{Wyznaczenie zadanej pozycji efektora.} Pierwsze trzy składowe akcji po przeskalowaniu przez współczynnik $s$ określają zadany przyrost położenia efektora względem jego bieżącego stanu $T(q)$. Wartość $T(q)$ obliczana jest z~kinematyki prostej~\eqref{eq:kinematyka-zapis-macierzowy} na podstawie aktualnej konfiguracji przegubów
     \begin{equation}
@@ -197,10 +197,10 @@ Przetwarzanie akcji $a_t = [a_1, a_2, a_3, g]^T \in [-1,1]^4$ w~każdym kroku st
 Przestrzeń obserwacji i~akcji określa sposób wymiany informacji pomiędzy polityką a~środowiskiem symulacyjnym. Są one wspólne dla wszystkich porównywanych metod oraz dla eksperta programowego. W ten sposób polityki RL i~model Diffusion Policy otrzymują te same informacje o~stanie sceny i~sterują robotem za pomocą tych samych poleceń. Obie przestrzenie zostały ustalone przed zebraniem demonstracji i~nie były później modyfikowane, ponieważ każda ich zmiana wymagałaby ponownego zebrania danych i~powtórzenia treningu wszystkich polityk.
 
 \subsection{Przestrzeń akcji}
-Akcja ma postać wektora $a = [a_1, a_2, a_3, g]^T \in [-1,1]^4$, zgodnie z~wyborem przestrzeni akcji uzasadnionym w~podrozdziale~\ref{sec:przestrzen-akcji}. Pierwsze trzy składowe określają przyrost pozycji efektora w~osiach $x$, $y$ i~$z$ układu podstawy robota, a~składowa $g$ -- polecenie chwytaka. Sposób przeliczenia akcji na polecenia dla przegubów i~palców opisano
+Akcja ma postać wektora $a = [a_1, a_2, a_3, g]^T \in [-1;\ 1]^4$, zgodnie z~wyborem przestrzeni akcji uzasadnionym w~podrozdziale~\ref{sec:przestrzen-akcji}. Pierwsze trzy składowe określają przyrost pozycji efektora w~osiach $x$, $y$ i~$z$ układu podstawy robota, a~składowa $g$ -- polecenie chwytaka. Sposób przeliczenia akcji na polecenia dla przegubów i~palców opisano
 w~podrozdziale~\ref{sec:tor-sterowania}.
 
-Wszystkie składowe akcji znormalizowano do przedziału $[-1,1]$. Odpowiada to postaci akcji generowanych przez porównywane metody: w~algorytmie SAC na wyjście sieci nakładana jest funkcja $\tanh$, a~w~modelu Diffusion Policy przewidywane akcje obcinane są za pomocą funkcji \texttt{clamp} tego samego przedziału. Rzeczywista skala ruchu wynika dopiero ze współczynnika $s$ w~torze sterowania, dzięki czemu jego zmiana nie wymaga modyfikacji samych polityk.
+Wszystkie składowe akcji znormalizowano do przedziału $[-1;\ 1]$. Odpowiada to postaci akcji generowanych przez porównywane metody: w~algorytmie SAC na wyjście sieci nakładana jest funkcja $\mathrm{tanh}$, a~w~modelu Diffusion Policy przewidywane akcje obcinane są za pomocą funkcji \texttt{clamp} tego samego przedziału. Rzeczywista skala ruchu wynika dopiero ze współczynnika $s$ w~torze sterowania, dzięki czemu jego zmiana nie wymaga modyfikacji samych polityk.
 
 Składowa $g$ jest wartością ciągłą, jednak chwytak wykonuje ją binarnie: $g > 0$ oznacza otwarcie, a~$q \le 0$ zamknięcie chwytaka. Pozwala to zachować ciągłość przestrzeni akcji dla wszystkich metod. Ze względu na to, że orientacja efektora pozostaje stała $R_d = R(q_0)$, przestrzeń akcji nie zawiera składowych obrotowych, a orientacja przenoszonej kostki nie zmienia się w trakcie zadania.
 
@@ -218,10 +218,10 @@ Obserwacja jest 17-wymiarowym wektorem opisującym stan robota, kostki i~celu. J
         \midrule
         $p_{ee}$  & 3 & pozycja TCP w~układzie podstawy robota
                   & wzór~\eqref{eq:normalizacja-obs}, zakres przestrzeni roboczej \\
-        $r_{ee}$  & 6 & orientacja TCP, dwie pierwsze kolumny macierzy obrotu & obcięcie do $[-1,1]$ \\
+        $r_{ee}$  & 6 & orientacja TCP, dwie pierwsze kolumny macierzy obrotu & obcięcie do $[-1;\ 1]$ \\
         $w$       & 1 & rozwarcie chwytaka & wzór~\eqref{eq:normalizacja-obs}, zakres $[0;\ 0{,}08]$~m \\
-        $d_{ec}$  & 3 & wektor od TCP do kostki & podzielenie przez $s_{rel}$, obcięcie do $[-1,1]$ \\
-        $d_{cg}$  & 3 & wektor od kostki do celu & podzielenie przez $s_{rel}$, obcięcie do $[-1,1]$ \\
+        $d_{ec}$  & 3 & wektor od TCP do kostki & podzielenie przez $s_{rel}$, obcięcie do $[-1;\ 1]$ \\
+        $d_{cg}$  & 3 & wektor od kostki do celu & podzielenie przez $s_{rel}$, obcięcie do $[-1;\ 1]$ \\
         $c$       & 1 & flaga chwycenia kostki & $c \in \{-1, 1\}$ \\
         \midrule
         Razem     & 17 & & \\
@@ -230,14 +230,14 @@ Obserwacja jest 17-wymiarowym wektorem opisującym stan robota, kostki i~celu. J
 \end{table}
 
 \newpage
-Wszystkie składowe sprowadzono do przedziału $[-1,1]$, tak aby wejścia sieci neuronowych miały jednakową skalę. Pozycję efektora oraz rozwarcie chwytaka odwzorowano liniowo na podstawie znanych zakresów tych wielkości:
+Wszystkie składowe sprowadzono do przedziału $[-1;\ 1]$, tak aby wejścia sieci neuronowych miały jednakową skalę. Pozycję efektora oraz rozwarcie chwytaka odwzorowano liniowo na podstawie znanych zakresów tych wielkości:
 \begin{equation}
     \bar{x} = \operatorname{clip}\left(2\,\frac{x - x_{\min}}{x_{\max} - x_{\min}} - 1,\; -1,\; 1\right),
     \label{eq:normalizacja-obs}
 \end{equation}
-gdzie dla pozycji efektora zakres $[x_{\min}, x_{\max}]$ odpowiada przestrzeni roboczej opisanej w~podrozdziale~\ref{sec:tor-sterowania}, a~dla rozwarcia chwytaka zakresowi $[0;\ 0{,}08]$~m.
+gdzie dla pozycji efektora zakres $[x_{\min};\ x_{\max}]$ odpowiada przestrzeni roboczej opisanej w~podrozdziale~\ref{sec:tor-sterowania}, a~dla rozwarcia chwytaka zakresowi $[0;\ 0{,}08]$~m.
 
-Położenia kostki i~celu nie są podawane w~obserwacji jawnie, lecz w~postaci wektorów względnych. Pozycja kostki wyrażona jest jako wektor odległości efektora do kostki ($d_{ec}$), a~pozycja celu -- jako wektor odległości kostki do celu ($d_{cg}$). Polityka otrzymuje więc wprost informację o~tym, w~którym kierunku i~jak daleko ma się przemieścić, bez konieczności wyznaczania tego z~położeń bezwzględnych. Cel jest widoczny wyłącznie poprzez wektor $d_{cg}$, w~związku z~czym zmiana celu w~trakcie epizodu na poziomie L3 jest natychmiast widoczna w~obserwacji. Wektory względne przeskalowano po składowych przez stały wektor $s_{\text{rel}} = [0{,}8;\ 0{,}8;\ 0{,}25]$~m, tak aby znormalizowane wartości zawierały się w~przedziale $[-1, 1]$. Dla każdej z~osi dzielnik wyznaczono jako największą wartość osiągalną przy dopuszczalnych pozycjach kostki, efektora i~celu. W~trakcie transportu kostki oraz po wystąpieniu zaburzeń znormalizowane składowe mogą jednak przekraczać ten zakres i~są wówczas obcinane do przedziału $[-1, 1]$. Obcięcie dotyczy wyłącznie wejścia polityki, a~nie wielkości wykorzystywanych do obliczania nagrody (podrozdział~\ref{subsec:sac-config}).
+Położenia kostki i~celu nie są podawane w~obserwacji jawnie, lecz w~postaci wektorów względnych. Pozycja kostki wyrażona jest jako wektor odległości efektora do kostki ($d_{ec}$), a~pozycja celu -- jako wektor odległości kostki do celu ($d_{cg}$). Polityka otrzymuje więc wprost informację o~tym, w~którym kierunku i~jak daleko ma się przemieścić, bez konieczności wyznaczania tego z~położeń bezwzględnych. Cel jest widoczny wyłącznie poprzez wektor $d_{cg}$, w~związku z~czym zmiana celu w~trakcie epizodu na poziomie L3 jest natychmiast widoczna w~obserwacji. Wektory względne przeskalowano po składowych przez stały wektor $s_{\text{rel}} = [0{,}8;\ 0{,}8;\ 0{,}25]$~m, tak aby znormalizowane wartości zawierały się w~przedziale $[-1;\ 1]$. Dla każdej z~osi dzielnik wyznaczono jako największą wartość osiągalną przy dopuszczalnych pozycjach kostki, efektora i~celu. W~trakcie transportu kostki oraz po wystąpieniu zaburzeń znormalizowane składowe mogą jednak przekraczać ten zakres i~są wówczas obcinane do przedziału $[-1;\ 1]$. Obcięcie dotyczy wyłącznie wejścia polityki, a~nie wielkości wykorzystywanych do obliczania nagrody (podrozdział~\ref{subsec:sac-config}).
 
 Orientacja efektora opisana jest za pomocą reprezentacji sześciowymiarowej, złożonej z~dwóch pierwszych kolumn macierzy obrotu~\cite{zhou2019rotation}. W~przeciwieństwie do kątów Eulera czy kwaternionów reprezentacja ta jest ciągła, co ułatwia jej przetwarzanie przez sieci neuronowe. Ponieważ orientacja efektora jest utrzymywana jako stała, składowe te pozostają w~praktyce niemal niezmienne i~informują jedynie o~ewentualnych odchyleniach od orientacji zadanej.
 

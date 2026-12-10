@@ -188,14 +188,14 @@ Dodatnia wartość przewagi oznacza, że akcja okazała się lepsza niż wynika�
     \hat{A}_t = \sum_{l=0}^{\infty} (\gamma \lambda)^{l} \, \delta_{t+l},
     \label{eq:gae}
 \end{equation}
-gdzie $\lambda \in [0, 1]$ określa kompromis między obciążeniem a wariancją oszacowania.
+gdzie $\lambda \in [0;\ 1]$ określa kompromis między obciążeniem a wariancją oszacowania.
 
 Punktem wyjścia jest zastępcza funkcja celu $\hat{\mathbb{E}}_t\left[\rho_t(\theta) \cdot \hat{A}_t\right]$. Sama maksymalizacja tego wyrażenia doprowadziłaby do sytuacji, w której polityka mogłaby zbyt silnie zmienić prawdopodobieństwa akcji podczas jednej aktualizacji. Kluczowym mechanizmem PPO jest zastosowanie funkcji celu z obcinaniem (z~ang. \textit{clipped surrogate objective})~\cite{schulman2017ppo}
 \begin{equation}
     L^{\operatorname{clip}}(\theta) = \hat{\mathbb{E}}_t \left[ \min \left( \rho_t(\theta)\hat{A}_t, \operatorname{clip}(\rho_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t \right) \right],
     \label{eq:clipped-objective-ppo}
 \end{equation}
-gdzie $\epsilon$ to hiperparametr, typowo równy 0,2, a $\hat{\mathbb{E}}_t$ to średnia empiryczna po krokach z zebranej partii danych. Obcinanie sprawia, że zmiana $\rho_t(\theta)$ poza przedział $[1-\epsilon, 1+\epsilon]$ nie zwiększa już wartości celu, przez co znika zachęta do nadmiernej zmiany polityki. Minimum gwarantuje natomiast, że cel pozostaje pesymistycznym oszacowaniem. Obcinanie usuwa zysk z nadmiernej zmiany, ale nie usuwa kary, gdy zmiana pogarsza wynik. W ten sposób PPO w~przybliżeniu utrzymuje nową politykę w obszarze zaufania (z~ang. \textit{trust region}) wokół polityki poprzedniej, co pozwala wykonać kilka epok aktualizacji na tej samej partii danych.
+gdzie $\epsilon$ to hiperparametr, typowo równy 0,2, a $\hat{\mathbb{E}}_t$ to średnia empiryczna po krokach z zebranej partii danych. Obcinanie sprawia, że zmiana $\rho_t(\theta)$ poza przedział $[1-\epsilon;\ 1+\epsilon]$ nie zwiększa już wartości celu, przez co znika zachęta do nadmiernej zmiany polityki. Minimum gwarantuje natomiast, że cel pozostaje pesymistycznym oszacowaniem. Obcinanie usuwa zysk z nadmiernej zmiany, ale nie usuwa kary, gdy zmiana pogarsza wynik. W ten sposób PPO w~przybliżeniu utrzymuje nową politykę w obszarze zaufania (z~ang. \textit{trust region}) wokół polityki poprzedniej, co pozwala wykonać kilka epok aktualizacji na tej samej partii danych.
 
 Równolegle uczony jest krytyk $V_\phi$ poprzez minimalizację błędu kwadratowego względem wartości docelowych wyznaczonych z zebranych trajektorii. Do funkcji celu dodaje się ponadto premię za entropię polityki, wspierającą eksplorację~\cite{schulman2017ppo}. Wartości hiperparametrów algorytmu PPO zastosowanych w niniejszej pracy przedstawiono w kolejnym rozdziale.
 

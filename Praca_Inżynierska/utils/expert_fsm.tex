@@ -1,0 +1,31 @@
+% Automat skończony eksperta programowego (franka_task/expert.py, ScriptedExpert)
+% Wymaga: \usetikzlibrary{positioning,arrows.meta}
+\begin{tikzpicture}[
+    faza/.style={draw, rounded corners=3pt, minimum width=2.3cm, minimum height=0.8cm, font=\small\ttfamily},
+    przejscie/.style={-{Stealth}, thick},
+    przeplan/.style={-{Stealth}, thick, dashed},
+    korekta/.style={-{Stealth}, thick, dotted},
+    etykieta/.style={font=\scriptsize, align=center},
+    node distance=1.5cm
+]
+    \node[faza] (approach) {APPROACH};
+    \node[faza, right=of approach] (descend) {DESCEND};
+    \node[faza, right=of descend] (close) {CLOSE};
+    \node[faza, right=of close] (lift) {LIFT};
+    \node[faza, below=1.9cm of lift] (transport) {TRANSPORT};
+    \node[faza, left=of transport] (place) {PLACE};
+    \node[faza, left=of place] (release) {RELEASE};
+    \node[faza, left=of release] (settle) {SETTLE};
+
+    \draw[przejscie] (approach) -- node[etykieta, above] {$e < \SI{1}{cm}$} (descend);
+    \draw[przejscie] (descend) -- node[etykieta, above] {$e < \SI{1}{cm}$} (close);
+    \draw[przejscie] (close) -- node[etykieta, above] {8 kroków} (lift);
+    \draw[przejscie] (lift) -- node[etykieta, right] {$e < \SI{1}{cm}$,\\kostka\\uniesiona} (transport);
+    \draw[przejscie] (transport) -- node[etykieta, above] {$e < \SI{1}{cm}$} (place);
+    \draw[przejscie] (place) -- node[etykieta, above] {$e < \SI{1}{cm}$} (release);
+    \draw[przejscie] (release) -- node[etykieta, above] {8 kroków} (settle);
+
+    \draw[przeplan] (descend.north) to[bend right=35] node[etykieta, above] {\texttt{displace}: kostka przesunięta o~ponad \SI{3}{cm}} (approach.north);
+    \draw[przeplan] (place.south) to[bend right=35] node[etykieta, below] {\texttt{goal switch}: cel przesunięty o~ponad \SI{5}{cm}} (transport.south);
+    \draw[korekta] (place.115) .. controls +(110:0.9) and +(70:0.9) .. node[etykieta, above] {korekta} (place.65);
+\end{tikzpicture}

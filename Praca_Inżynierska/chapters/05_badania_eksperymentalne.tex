@@ -1,28 +1,82 @@
 \chapter{Badania eksperymentalne}
 \label{chap:fifth}
+W~rozdziale przedstawiono wyniki ewaluacji polityk wyuczonych metodami opisanymi w~rozdziale~\ref{chap:fourth}. W~pierwszej części opisano protokół ewaluacji, wspólny dla wszystkich przedstawionych metod, a~następnie omówiono wyniki algorytmów uczenia ze wzmocnieniem oraz polityki dyfuzyjnej. Porównanie metod obejmuje skuteczność wykonania zadania, precyzję odłożenia obiektu, jakość ruchu, odporność na zaburzenia oraz koszt uzyskania polityki.
 
 \section{Protokół ewaluacji}
 \label{sec:protokol-ewaluacji}
 
+Do oceny polityk wykorzystano metryki pogrupowane według kryteriów porównania. Metryki precyzji, efektywności i~płynności ruchu wyznaczano wyłącznie z~epizodów zakończonych sukcesem. Metryki efektywności i~płynności podawano jako medianę, a~błąd odłożenia -- jako średnią oraz 95. percentyl, który pokazuje najgorsze przypadki względem tolerancji obszaru docelowego.
+\begin{itemize}
+    \item skuteczność -- odsetek epizodów zakończonych spełnieniem warunku sukcesu~\eqref{eq:sukces}, wraz z~95\% przedziałem ufności Wilsona. Pomocniczo podawano odsetek epizodów, w~których kostka została chwycona, oraz odsetek epizodów, w~których spadła poniżej poziomu blatu,
+    \item precyzja odłożenia -- odległość kostki od punktu docelowego w~płaszczyźnie poziomej na końcu epizodu,
+    \item efektywność ruchu -- liczba kroków do osiągnięcia sukcesu oraz długość ścieżki TCP, będąca sumą jego przemieszczeń między kolejnymi krokami,
+    \item płynność ruchu -- wartość skuteczna zrywu, czyli trzeciej pochodnej położeń stawów, wyznaczanej numerycznie z~prędkości stawów, oraz średnia norma zmiany kolejnych akcji przemieszczenia $\lVert a_t - a_{t-1} \rVert$,
+    \item odporność -- skuteczność na poziomie L3 w~porównaniu z~poziomem L2 oraz liczba kroków od wystąpienia zaburzenia do osiągnięcia sukcesu.
+\end{itemize}
+Dodatkowo rejestrowano odsetek kroków, w~których kinematyka odwrotna nie znalazła rozwiązania. Pozwala to odróżnić porażki polityki od ograniczeń kinematycznych manipulatora.
+
+Każdą politykę oceniano w~serii epizodów rozpoczynających się ze standardowych stanów początkowych (podrozdział~\ref{subsec:scena}), bez stanów z~kostką trzymaną w~chwytaku stosowanych podczas treningu RL. Sceny testowe generowano z~ziarnem 1000, różnym od ziarna wykorzystywanego w~trakcie uczenia, dzięki czemu wszystkie epizody oceniano na tym samym zestawie konfiguracji. Na poziomie L1 przeprowadzono 50 epizodów, a~na poziomach L2 i~L3 -- po 100. Epizod kończył się po spełnieniu warunków sukcesu~\eqref{eq:sukces} lub po przekroczeniu limitów kroków, wynoszącego 200, a~w~wariancie \texttt{goal switch} -- 300.
+
+Polityki SAC i~PPO działały deterministycznie, wykorzystując wartość oczekiwaną rozkładu akcji. W~przypadku Diffusion Policy generowanie akcji rozpoczyna się od losowego szumu, dlatego na czas ewaluacji generator liczb losowych również inicjalizowano ziarnem 1000, co czyni przebiegi powtarzalnymi. Na poziomie L3 w~każdym epizodzie występowało jedno zaburzenie, a~sceny były identyczne jak na poziomie L2. Pozwala to przypisać spadek skuteczności samemu zaburzeniu. Na tym poziomie oceniano polityki wyuczone na L2 bez dodatkowego uczenia oraz model Diffusion Policy wytrenowany na demonstracjach z~zaburzeniami.
 \section{Wyniki uczenia ze wzmocnieniem}
+\label{sec:wyniki-rl}
+
+W~podrozdziale przedstawiono wyniki ewaluacji polityk uczonych algorytmami SAC i~PPO zgodnie z~procedurą opisaną w~podrozdziale~\ref{subsec:procedura-rl}. Zestawienie metryk dla poziomów L1 i~L2 zawiera tabela~\ref{tab:wyniki-rl}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Wyniki ewaluacji polityk uczonych ze wzmocnieniem na poziomach L1 i~L2. Metryki od błędu odłożenia w~dół wyznaczono z~epizodów zakończonych sukcesem; liczba kroków, długość ścieżki, zryw i~zmiana akcji to mediany}
+    \label{tab:wyniki-rl}
+    \begin{tabular}{lccc}
+        \toprule
+                                                  & SAC L1       & SAC L2       & PPO L1   \\
+        \midrule
+        Liczba epizodów                           & 50           & 100          & 50       \\
+        Skuteczność [\%]                          & 98           & 96           & 0        \\
+        95\% przedział ufności [\%]               & 89,5--99,6   & 90,2--98,4   & 0--7,1   \\
+        Chwycenie kostki [\%]                     & 100          & 99           & 0        \\
+        Upuszczenie kostki [\%]                   & 0            & 0            & 0        \\
+        Niepowodzenia IK [\% kroków]              & 0,9          & 3,3          & 0        \\
+        \midrule
+        Błąd odłożenia, średnia / p95 [cm]        & 2,28 / 3,12  & 2,22 / 3,78  & --       \\
+        Liczba kroków do sukcesu                  & 60           & 68,5         & --       \\
+        Długość ścieżki TCP [m]                   & 1,02         & 1,18         & --       \\
+        Zryw RMS [rad/s$^3$]               & 453          & 525          & --       \\
+        Zmiana akcji $\lVert a_t - a_{t-1} \rVert$ & 0,29         & 0,32         & --       \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Polityka SAC wykonała zadanie w~49 z~50 epizodów na poziomie L1 oraz w~96 ze 100 na poziomie L2. Kostka była chwytana niemal w~każdym epizodzie i~ani razu nie została upuszczona, oznacza to, że porażki dotyczyły głównie końcowej fazy zadania. W~jednym nieudanym epizodzie na poziomie L1 polityka doniosła kostkę na odległość \SI{2,6}{cm} od celu, lecz po dwóch nieudanych próbach zwolnienia chwytaka kostka spoczęła w odległości \SI{5,1}{cm} od pozycji docelowej, tuż poza obszarem tolerancji. Na poziomie L2 wyraźna była różnica między stołami: przy celu po lewej stronie polityka odniosła sukces w~50 z~51 epizodów, a~po prawej w~46 z~49, przy czym tylko po prawej stronie występowały niepowodzenia kinematyki odwrotnej (6,2\% kroków). Średni błąd odłożenia wynosił około \SI{2,2}{cm}, a~95. percentyl nie przekraczał \SI{3,8}{cm}, czyli wszystkie udane odłożenia mieściły się z~zapasem w~tolerancji \SI{5}{cm}. Zadanie zajmowało w~medianie 60--69 kroków, czyli około 3--3,5~s, co stanowi około jednej trzeciej limitu epizodu. Na poziomie L2 ścieżka TCP i~zryw były nieco większe niż na L1, co odpowiada dłuższym trasom przy zmiennym położeniu kostki i~celu.
+
+Polityka PPO po 4~mln kroków nie wykonała zadania w~żadnym z~50 epizodów i~ani razu nie chwyciła kostki. Średni zwrot wynosił $-171{,}7$ przy odchyleniu standardowym 2,4, co wskazuje, że polityka zbiegła do niemal jednakowego zachowania w~każdym epizodzie, nieprowadzącego do kontaktu z~obiektem. Wynik ten dotyczy przyjętej konfiguracji -- domyślnych hiperparametrów i~jednego środowiska symulacyjnego (podrozdział~\ref{subsec:ppo-config}) -- i~nie przesądza o~przydatności algorytmu PPO w~tym zadaniu.
+\begin{table}[htbp]
+    \centering
+    \caption{Wyniki ewaluacji polityki SAC wyuczonej na poziomie L2 w~scenariuszach z~zaburzeniami poziomu L3, bez dodatkowego uczenia. Podział na strony według celu obowiązującego na końcu epizodu. Metryki od błędu odłożenia w~dół wyznaczono z~epizodów zakończonych sukcesem i~podano jako mediany, z~wyjątkiem błędu odłożenia}
+    \label{tab:wyniki-sac-l3}
+    \begin{tabular}{lccc}
+        \toprule
+                                                   & L2 (odniesienie) & L3 \texttt{displace} & L3 \texttt{goal switch} \\
+        \midrule
+        Liczba epizodów                            & 100              & 100                  & 100                     \\
+        Skuteczność [\%]                           & 96               & 95                   & 61                      \\
+        95\% przedział ufności [\%]                & 90,2--98,4       & 88,8--97,8           & 51,2--70,0              \\
+        Skuteczność, cel po lewej stronie          & 50/51            & 50/51                & 12/49                   \\
+        Skuteczność, cel po prawej stronie         & 46/49            & 45/49                & 49/51                   \\
+        Chwycenie kostki [\%]                      & 99               & 97                   & 98                      \\
+        Upuszczenie kostki [\%]                    & 0                & 1                    & 1                       \\
+        Niepowodzenia IK [\% kroków]               & 3,3              & 2,2                  & 47,4                    \\
+        \midrule
+        Błąd odłożenia, średnia / p95 [cm]         & 2,22 / 3,78      & 2,36 / 3,80          & 1,45 / 2,85             \\
+        Liczba kroków do sukcesu                   & 68,5             & 74                   & 105                     \\
+        Liczba kroków od zaburzenia do sukcesu     & --               & 61                   & 62                      \\
+        Długość ścieżki TCP [m]                    & 1,18             & 1,21                 & 1,90                    \\
+        Zryw RMS [rad/s$^3$]                       & 525              & 519                  & 638                     \\
+        Zmiana akcji $\lVert a_t - a_{t-1} \rVert$ & 0,32             & 0,31                 & 0,38                    \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \section{Wyniki polityki dyfuzyjnej}
-
-% TODO: czas inferencji DP i jego wpływ na okres sterowania (z rozdz. 4 przeniesiono tu wszystkie liczby).
-%  - Pomiar: eval_dp (_timed_predict w franka_diffusion/eval.py), czas ścienny jednego predict_action
-%    (10 kroków DDIM) z torch.cuda.synchronize, RTX 4060; summary.json -> inference_latency.
-%  - Wyniki (średnia / p95 [ms]): L1 63,8/67,4; L2 62,5/67,1; L2->L3 displace 65,2/72,8;
-%    L2->L3 goal switch 62,8/67,8; L3 displace 63,4/71,3; L3 goal switch 62,1/70,5.
-%    Maksima 0,3-1,4 s to pojedyncze zapytania (prawdopodobnie rozgrzewka CUDA) -> podawać średnią i p95.
-%  - Inferencja synchroniczna, Gazebo w trybie free-run (bez pauzy) -> krok z zapytaniem trwa ok. 200 ms
-%    czasu symulacji. Średni okres sterowania (duration_s / length z episodes.jsonl):
-%    DP 68,9-75,1 ms vs SAC 50,3-50,9 ms.
-%  - Konsekwencje (opisać w Porównaniu metod):
-%    * skuteczność porównywalna - limit epizodu liczony w krokach, nie w czasie;
-%    * duration_s DP vs SAC nieporównywalne wprost -> porównywać liczbę kroków;
-%    * metryki płynności (joint_acc_sq_mean, joint_jerk_rms) liczone ze średniego dt -> dla DP przybliżone
-%      (7 kroków po ~50 ms + 1 krok ~200 ms);
-%    * ograniczenie / dalsze prace: na rzeczywistym robocie 63 ms > okres 50 ms -> inferencja
-%      asynchroniczna albo mniej kroków DDIM.
 
 \section{Porównanie metod}

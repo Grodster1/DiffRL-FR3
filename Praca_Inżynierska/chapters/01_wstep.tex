@@ -15,9 +15,9 @@ Uczenie polityk bezpośrednio na rzeczywistym robocie jest kosztowne, czasochło
 Celem pracy jest porównanie metod uczenia ze wzmocnieniem (SAC i PPO) oraz metody uczenia przez naśladowanie Diffusion Policy w generowaniu ruchu manipulatora Franka FR3 w zadaniu przenoszenia obiektu (z~ang. \textit{pick-and-place}). Porównanie prowadzone jest w środowisku symulacyjnym Gazebo, przy zachowaniu wspólnego sposobu sterowania robotem dla wszystkich metod. Pozwala to przypisać różnice w wynikach
 samym metodom uczenia, a nie odmiennym warunkom ich działania.
 
-Metody porównywane są pod względem skuteczności wykonania zadania, precyzji odłożenia obiektu, efektywności i jakości ruchu, odporności na wzrost trudności zadania oraz kosztu uzyskania polityki, obejmującego ilość danych i czas uczenia. Za kryterium główne przyjęto skuteczność wykonania zadania.
+Aspekt badawczy pracy obejmuje porównanie metod pod względem skuteczności wykonania zadania, precyzji odłożenia obiektu, efektywności i~jakości ruchu, odporności na wzrost trudności zadania oraz kosztu uzyskania polityki, obejmującego ilość danych i~czas uczenia. Za kryterium główne przyjęto skuteczność wykonania zadania. Porównanie przeprowadzono na trzech poziomach trudności: przy stałej konfiguracji sceny, przy losowych położeniach obiektu i~celu oraz przy zaburzeniach występujących w~trakcie wykonywania ruchu.
 
-Realizacja celu wymagała wykonania następujących zadań:
+Aspekt inżynierski obejmuje zadania, których wykonanie było niezbędne do realizacji celu pracy:
 \begin{itemize}
     \item opracowania środowiska symulacyjnego z modelem robota Franka FR3 i sceną zadania przenoszenia obiektu,
     \item implementacji wspólnego toru sterowania, przekształcającego akcje generowane przez polityki w ruch robota,
@@ -26,3 +26,5 @@ Realizacja celu wymagała wykonania następujących zadań:
     \item opracowania eksperta programowego, zebrania zbioru demonstracji i uczenia polityki Diffusion Policy,
     \item opracowania protokołu ewaluacji oraz porównania uzyskanych polityk na podstawie przyjętych kryteriów.
 \end{itemize}
+
+W~stosunku do założeń wniosku wprowadzono trzy zmiany. Model Diffusion Policy uczono od zera zamiast dostrajać model wstępnie wytrenowany, ponieważ dostępne modele zostały wyuczone dla innych zadań oraz innych przestrzeni obserwacji i~akcji. Odporność metod oceniano na podstawie spadku skuteczności po wprowadzeniu dwóch typów zaburzeń, a~nie w~funkcji ich natężenia. Zamiast manipulatora Franka Emika Panda wykorzystano model jego następcy, Franka FR3.
