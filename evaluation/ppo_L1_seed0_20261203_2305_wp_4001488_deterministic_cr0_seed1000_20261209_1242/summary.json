@@ -1,0 +1,39 @@
+{
+  "model": "data/runs/ppo_L1_seed0_20261203_2305_wp/latest.zip",
+  "algo": "ppo",
+  "num_timesteps": 4001488,
+  "mode": "deterministic",
+  "level": "L1",
+  "perturbation": null,
+  "seed": 1000,
+  "curriculum_rate": 0.0,
+  "wall_time_s": 170.50240671099982,
+  "all": {
+    "episodes": 50,
+    "total_steps": 10000,
+    "success_rate": 0.0,
+    "success_ci95": [
+      0.0,
+      0.07135003417431873
+    ],
+    "grasp_rate": 0.0,
+    "drop_rate": 0.0,
+    "release_attempt_rate": 0.0,
+    "return_mean": -171.68735409231874,
+    "return_std": 2.3995273959191774,
+    "length_mean": 200.0,
+    "missed_final_xy_median": 0.3551637473309358,
+    "ik_failure_rate": 0.0,
+    "place_xy_mean": NaN,
+    "place_xy_median": NaN,
+    "place_xy_p95": NaN,
+    "success_length_median": NaN,
+    "duration_s_median": NaN,
+    "ee_path_length_median": NaN,
+    "joint_jerk_rms_median": NaN,
+    "joint_acc_sq_median": NaN,
+    "action_delta_median": NaN,
+    "gripper_switches_mean": NaN,
+    "recovery_steps_median": NaN
+  }
+}
