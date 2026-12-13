@@ -68,36 +68,16 @@
 %Poniżej wymagane przez wydział streszczenia w języku polskim i angielskim oraz listy słów kluczowych
 \cleardoublepage
 \begin{streszczenie}
-    Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Nam
-neque. Morbi interdum. Sed nibh nunc, imperdiet non, malesuada
-blandit, tempor vel, odio. Aenean in leo ut nulla tempor
-blandit. Praesent bibendum. Praesent varius imperdiet dolor. Etiam
-urna eros, lacinia at, scelerisque quis, fringilla vel, lectus. Ut sit
-amet dui ac pede lobortis varius. Integer mattis, neque non ornare
-consequat, libero tellus luctus elit, a tempor pede massa nec
-orci. Aenean ante lacus, feugiat in, lacinia sit amet, lobortis at,
-leo. Class aptent taciti sociosqu ad litora torquent per conubia
-nostra, per inceptos hymenaeos. Morbi ac ipsum eget est rutrum
-porttitor. Duis sapien. Sed vel quam. Nullam volutpat facilisis magna.
+Celem pracy jest porównanie metod uczenia ze wzmocnieniem oraz metody uczenia przez naśladowanie Diffusion Policy w~generowaniu ruchu manipulatora Franka~FR3 w~zadaniu przenoszenia obiektu. Na potrzeby porównania opracowano środowisko symulacyjne oparte na systemie ROS~2 i~symulatorze Gazebo oraz wspólny dla wszystkich metod tor sterowania, wykorzystujący kinematykę odwrotną metodą tłumionych najmniejszych kwadratów. Polityki uczono algorytmami SAC i~PPO z~zaprojektowaną funkcją nagrody, a~model Diffusion Policy -- na demonstracjach zebranych przez ekspert programowy. Metody porównano na trzech poziomach trudności zadania, w~tym z~zaburzeniami występującymi w~trakcie ruchu, pod względem skuteczności, precyzji odłożenia obiektu, jakości ruchu, odporności na zaburzenia oraz kosztu uzyskania polityki. Algorytm SAC i~Diffusion Policy osiągnęły porównywalną skuteczność w~zadaniu bez zaburzeń, natomiast algorytm PPO nie nauczył się wykonywać zadania. Diffusion Policy zapewniła większą precyzję i~płynność ruchu przy znacznie mniejszej ilości danych, a~SAC wykonywał zadanie szybciej. Odporność na zaburzenia zależała od ich rodzaju i~od tego, czy stan po zaburzeniu był podobny do stanów napotkanych podczas uczenia.
 \end{streszczenie}
 
-\kluczowe{Słowo pierwsze, Drugie słowo kluczowe, Lorem ipsum, Tyle wystarczy}
+\kluczowe{uczenie ze wzmocnieniem, uczenie przez naśladowanie, Diffusion Policy, Soft Actor-Critic, manipulator, Franka Research~3,  przenoszenie obiektu}
 
 \begin{abstract}
-    Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Nam
-neque. Morbi interdum. Sed nibh nunc, imperdiet non, malesuada
-blandit, tempor vel, odio. Aenean in leo ut nulla tempor
-blandit. Praesent bibendum. Praesent varius imperdiet dolor. Etiam
-urna eros, lacinia at, scelerisque quis, fringilla vel, lectus. Ut sit
-amet dui ac pede lobortis varius. Integer mattis, neque non ornare
-consequat, libero tellus luctus elit, a tempor pede massa nec
-orci. Aenean ante lacus, feugiat in, lacinia sit amet, lobortis at,
-leo. Class aptent taciti sociosqu ad litora torquent per conubia
-nostra, per inceptos hymenaeos. Morbi ac ipsum eget est rutrum
-porttitor. Duis sapien. Sed vel quam. Nullam volutpat facilisis magna.
+The aim of this thesis is to compare reinforcement learning methods with Diffusion Policy, an imitation learning method, in generating the motion of a~Franka~FR3 manipulator in a~pick-and-place task. For this purpose, a~simulation environment based on ROS~2 and the Gazebo simulator was developed, together with a~control pipeline shared by all methods, which uses damped least squares inverse kinematics. Policies were trained with the SAC and PPO algorithms using a~designed reward function, while the Diffusion Policy model was trained on demonstrations collected by a~scripted expert. The methods were compared at three task difficulty levels, including disturbances occurring during motion, in terms of success rate, placement accuracy, motion quality, robustness to disturbances and the cost of obtaining a~policy. SAC and Diffusion Policy achieved comparable success rates in the undisturbed task, whereas PPO failed to learn the task. Diffusion Policy provided higher placement accuracy and smoother motion while requiring significantly less data, whereas SAC completed the task faster. Robustness depended on the type of disturbance and on whether the disturbed state resembled the states encountered during training.
 \end{abstract}
 
-\keywords{First keyword, Second keyword, Lorem ipsum, Enough keywords}
+\keywords{reinforcement learning, imitation learning, Diffusion Policy, Soft Actor-Critic, robotic manipulation, Franka Research~3, pick-and-place}
 
 \dedication{6cm}{To jest przykładowa treść opcjonalnej dedykacji,
   należy ją zmienić lub usunąć w całości polecenie

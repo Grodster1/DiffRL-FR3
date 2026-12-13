@@ -167,7 +167,7 @@ Przetwarzanie akcji $a_t = [a_1, a_2, a_3, g]^T \in [-1;\ 1]^4$ w~każdym kroku 
     
     \item \textbf{Ograniczenie do przestrzeni roboczej.} Pozycja zadana $T_d$ jest obcinana do prostopadłościanu określonego w~układzie podstawy robota zakresami $x \in [-0{,}15;\ 0{,}70]$~m, $y \in [-0{,}60;\ 0{,}60]$~m oraz $z \in [0{,}42;\ 0{,}65]$~m. Dolna granica osi $z$ znajduje się \SI{2}{cm} nad powierzchnią stołu, co~ogranicza zbliżanie się efektora do blatu. 
 
-    \item \textbf{Kinematyka odwrotna.} Przyrost konfiguracji przegubów $\Delta q$ jest wyznaczany za pomocą metody DLS~\eqref{eq:dls} ze współczynnikiem tłumienia $\lambda = 0{,}05$. Wartość ta stanowi kompromis pomiędzy dokładnością a~stabilnością rozwiązania. Wektor błędu $e$~\eqref{eq:blad-pozy} obejmuje zarówno błąd pozycji względem $T_d$, jak i~błąd orientacji względem stałej orientacji zadanej $R_d = R(q_0)$, dzięki czemu ewentualne odchylenia orientacji chwytaka są na bieżąco korygowane. Jakobian $J_M(q)$  obliczany jest za pomocą biblioteki Pinocchio dla zmierzonej konfiguracji przegubów. W~każdym kroku sterowania wykonywana jest tylko jedna iteracja metody, bez iterowania do zbieżności. Pozostały błąd jest kompensowany w~kolejnych krokach, ponieważ pozycja zadana wyznaczana jest każdorazowo od zmierzonego położenia efektora~\eqref{eq:pozycja-zadana}.
+    \item \textbf{Kinematyka odwrotna.} Przyrost konfiguracji przegubów $\Delta q$ jest wyznaczany za pomocą metody DLS~\eqref{eq:dls} ze współczynnikiem tłumienia $\lambda = 0{,}05$. Wartość ta stanowi kompromis pomiędzy dokładnością a~stabilnością rozwiązania. Wektor błędu $e$~\eqref{eq:blad-pozy} obejmuje zarówno błąd pozycji względem $T_d$, jak i~błąd orientacji względem stałej orientacji zadanej $R_d = R(q_0)$, dzięki czemu ewentualne odchylenia orientacji chwytaka są na bieżąco korygowane. Jakobian $J_M(q)$  obliczany jest za pomocą biblioteki Pinocchio dla zmierzonej konfiguracji przegubów. W~każdym kroku sterowania metoda jest wykonywana iteracyjnie, począwszy od zmierzonej konfiguracji przegubów, a~po każdej iteracji konfiguracja jest obcinana do zakresów ruchu przegubów zgodnie z~zależnością~\eqref{eq:clip-limity}. Obliczenia kończą się sukcesem, gdy norma wektora błędu $e$ spadnie poniżej $10^{-3}$. Jeżeli warunek ten nie zostanie spełniony w~ciągu 50 iteracji lub norma przyrostu $\Delta q$ w~pojedynczej iteracji przekroczy \SI{1}{rad}, krok uznawany jest za niepowodzenie kinematyki odwrotnej. W~takim przypadku jako konfigurację zadaną przyjmuje się bieżącą konfigurację przegubów, a~manipulator pozostaje w~miejscu do następnego kroku. Pozycja zadana wyznaczana jest każdorazowo od zmierzonego położenia efektora~\eqref{eq:pozycja-zadana}, dlatego niewielkie błędy nadążania są kompensowane w~kolejnych krokach.
 
     \item \textbf{Ograniczenie do limitów przegubów.} Konfiguracja $q + \Delta q$ uzyskana z~kinematyki odwrotnej może wykraczać poza zakresy ruchu przegubów, ponieważ metoda DLS nie uwzględnia ich w~sposób jawny. Każda współrzędna konfiguracji jest więc obcinana do zakresu wynikającego z~limitów zdefiniowanych w~modelu URDF robota, który jest dodatkowo pomniejszony o margines bezpieczeństwa $m$
     \begin{equation}
@@ -203,7 +203,7 @@ w~podrozdziale~\ref{sec:tor-sterowania}.
 Wszystkie składowe akcji znormalizowano do przedziału $[-1;\ 1]$. Odpowiada to postaci akcji generowanych przez porównywane metody: w~algorytmie SAC na wyjście sieci nakładana jest funkcja $\mathrm{tanh}$, a~w~modelu Diffusion Policy przewidywane akcje obcinane są za pomocą funkcji \texttt{clamp} tego samego przedziału. Rzeczywista skala ruchu wynika dopiero ze współczynnika $s$ w~torze sterowania, dzięki czemu jego zmiana nie wymaga modyfikacji samych polityk.
 
 Składowa $g$ jest wartością ciągłą, jednak chwytak wykonuje ją binarnie: $g > 0$ oznacza otwarcie, a~$q \le 0$ zamknięcie chwytaka. Pozwala to zachować ciągłość przestrzeni akcji dla wszystkich metod. Ze względu na to, że orientacja efektora pozostaje stała $R_d = R(q_0)$, przestrzeń akcji nie zawiera składowych obrotowych, a orientacja przenoszonej kostki nie zmienia się w trakcie zadania.
-
+\newpage
 \subsection{Przestrzeń obserwacji}
 \label{subsec:obserwacje}
 Obserwacja jest 17-wymiarowym wektorem opisującym stan robota, kostki i~celu. Jej składowe przedstawiono w~tabeli~\ref{tab:obserwacje}. Obserwacja zawiera wyłącznie wielkości stanu, bez danych pochodzących z~kamery, dzięki czemu porównanie metod nie obejmuje zagadnień percepcji wizyjnej. Demonstracje wykorzystywane do uczenia modelu Diffusion Policy gromadzone są za pośrednictwem tego samego środowiska, w~związku z~czym zapisywane obserwacje i~akcje mają identyczną postać jak w~przypadku polityk RL.
@@ -229,10 +229,14 @@ Obserwacja jest 17-wymiarowym wektorem opisującym stan robota, kostki i~celu. J
     \end{tabular}
 \end{table}
 
-\newpage
 Wszystkie składowe sprowadzono do przedziału $[-1;\ 1]$, tak aby wejścia sieci neuronowych miały jednakową skalę. Pozycję efektora oraz rozwarcie chwytaka odwzorowano liniowo na podstawie znanych zakresów tych wielkości:
 \begin{equation}
-    \bar{x} = \operatorname{clip}\left(2\,\frac{x - x_{\min}}{x_{\max} - x_{\min}} - 1,\; -1,\; 1\right),
+    \bar{x} =
+    \begin{cases}
+        -1, & x < x_{\min},\\[2pt]
+        2\,\dfrac{x - x_{\min}}{x_{\max} - x_{\min}} - 1, & x_{\min} \le x \le x_{\max},\\[6pt]
+        1, & x > x_{\max},
+    \end{cases}
     \label{eq:normalizacja-obs}
 \end{equation}
 gdzie dla pozycji efektora zakres $[x_{\min};\ x_{\max}]$ odpowiada przestrzeni roboczej opisanej w~podrozdziale~\ref{sec:tor-sterowania}, a~dla rozwarcia chwytaka zakresowi $[0;\ 0{,}08]$~m.

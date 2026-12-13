@@ -266,6 +266,7 @@ Wadą takiego podejścia jest wysoki koszt obliczeniowy. Wygenerowanie jednej pr
 \label{subsec:diffusion-policy}
 Diffusion Policy jest metodą klonowania zachowania~\ref{sec:imitation-learning}, w której polityka jest reprezentowana przez warunkowy model dyfuzyjny. Podobnie jak modele generujące obrazy na podstawie opisu tekstowego, Diffusion Policy jest modelem warunkowym, w~którym proces generowania określają obserwacje~\cite{chi2023diffusionpolicy}. Pozwala to na bezpośrednie odwzorowanie stanu wizualnego lub fizycznego środowiska na odpowiednie zachowanie agenta. Próbka danych $x_0$~\ref{sec:ddpm} jest tu reprezentowana przez pożądaną sekwencję akcji, a~sieć odszumiająca w każdym kroku $k$ uwzględnia obserwacje $O$ jako globalny kontekst: $\varepsilon_\psi(A^k, O, k)$. Uczenie sieci przebiega według wzoru~\eqref{eq:ddpm-loss} na podstawie par (akcja, obserwacja) pochodzących z demonstracji z dodatkowym parametrem $O$. 
 
+\newpage
 Proces generowania sekwencji akcji opiera się na trzech horyzontach: 
 \begin{itemize}
     \item $T_o$ -- horyzont obserwacji, określający liczbę obserwacji, na podstawie których sieć warunkuje przewidywaną sekwencję akcji,
