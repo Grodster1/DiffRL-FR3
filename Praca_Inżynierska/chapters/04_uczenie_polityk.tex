@@ -40,7 +40,7 @@ Odległość transportu $d_{\mathrm{tr}}$ wyznaczana jest wzdłuż drogi prowadz
     \end{cases}
     \label{eq:odleglosc-transportu}
 \end{equation}
-gdzie $h = \SI{8}{cm}$. Pierwszy człon odpowiada odległości kostki od punktu pośredniego, a~drugi -- pionowemu opuszczeniu kostki na cel. Po wprowadzeniu kostki nad stół docelowy, odległość liczona jest już bezpośrednio do celu. Punkt pośredni wprowadzono na podstawie ewaluacji polityki SAC uczonej na poziomie L2 z~odległością transportu liczoną bezpośrednio do celu. Podczas transportu kostki do prawego stołu docelowego chwytak uderzał w~jego krawędź. Nagroda premiowała skracanie odległości kostki od celu, a~ponieważ cel leży na wysokości, na której kostka spoczywa na stole, najkrótsza droga prowadziła tuż nad powierzchnią stołów i~nie dawała agentowi powodu, by unieść kostkę wyżej. Wprowadzenie punktu pośredniego sprawia, że najkorzystniejszą drogą staję się ta, która prowadzi nad stół docelowy na wysokości $h$. Dopiero gdy kostka znajdzie się w obszarze stołu docelowego następuje jej opuszczenie bezpośrednio na cel. Po tej zmianie polityki dla poziomów L1 i~L2 wytrenowano ponownie od początku, z~zastosowaniem zmodyfikowanej postaci nagrody.
+gdzie $h = \SI{8}{cm}$. Pierwszy człon odpowiada odległości kostki od punktu pośredniego, a~drugi -- pionowemu opuszczeniu kostki na cel. Po wprowadzeniu kostki nad stół docelowy, odległość liczona jest już bezpośrednio do celu. Punkt pośredni wprowadzono na podstawie ewaluacji polityki SAC uczonej na poziomie L2 z~odległością transportu liczoną bezpośrednio do celu. Podczas transportu kostki do prawego stołu docelowego chwytak uderzał w~jego krawędź. Nagroda premiowała skracanie odległości kostki od celu, a~ponieważ cel leży na wysokości, na której kostka spoczywa na stole, najkrótsza droga prowadziła tuż nad powierzchnią stołów i~nie dawała agentowi powodu, by unieść kostkę wyżej. Wprowadzenie punktu pośredniego sprawia, że najkorzystniejszą drogą staję się ta, która prowadzi nad stół docelowy na wysokości $h$. Dopiero gdy kostka znajdzie się w~obszarze stołu docelowego następuje jej opuszczenie bezpośrednio na cel. Po tej zmianie polityki dla poziomów L1 i~L2 wytrenowano ponownie od początku, z~zastosowaniem zmodyfikowanej postaci nagrody.
 
 Postęp w~chwytaniu kostki $p$ wyznaczany jest jako średnia czterech składników odpowiadających kolejnym etapom chwytu:
 \begin{equation}
@@ -53,7 +53,7 @@ Postęp w~chwytaniu kostki $p$ wyznaczany jest jako średnia czterech składnik�
     \qquad p = \frac{1}{4}\sum_{i=1}^{4} p_i,
     \label{eq:postep}
 \end{equation}
-gdzie $d_{xy}$ i~$d_z$ oznaczają odległość TCP od kostki odpowiednio w~płaszczyźnie poziomej i~w~pionie, $r_{xy} = r_z = \SI{5}{cm}$ -- zasięgi, w~których naliczany jest postęp, $\mathds{1}_{w}$ -- wskaźnik rozwarcia chwytaka odpowiadającego chwyceniu kostki, $z_c$ -- wysokość kostki, $z_0$ -- jej wysokość spoczynkowa na stole, a~$h_{\mathrm{lift}} = \SI{2}{cm}$ -- wysokość uniesienia. W implementacji zastosowano iloczyn, ponieważ każdy etap liczy się tylko wtedy, gdy poprzednie są spełnione.
+gdzie $d_{xy}$ i~$d_z$ oznaczają odległość TCP od kostki odpowiednio w~płaszczyźnie poziomej i~w~pionie, $r_{xy} = r_z = \SI{5}{cm}$ -- zasięgi, w~których naliczany jest postęp, $\mathds{1}_{w}$ -- wskaźnik rozwarcia chwytaka odpowiadającego chwyceniu kostki, $z_c$ -- wysokość kostki, $z_0$ -- jej wysokość spoczynkowa na stole, a~$h_{\mathrm{lift}} = \SI{2}{cm}$ -- wysokość uniesienia. W~implementacji zastosowano iloczyn, ponieważ każdy etap liczy się tylko wtedy, gdy poprzednie są spełnione.
 
 \newpage
 Poniżej przedstawiono tabelę parametrów funkcji nagrody (tab.~\ref{tab:nagroda})
@@ -87,7 +87,7 @@ Aby przyspieszyć uczenie końcowej fazy zadania, rzadko odwiedzanej przy starta
 
 Stan z~kostką w~chwytaku tworzony był w~kilku krokach. Najpierw losowano pozycję TCP nad celem, przesuniętą w~płaszczyźnie poziomej o~co najwyżej \SI{7,5}{cm} i~położoną na z~przedziału $[0{,}05;\ 0{,}2]$~m. Ramię przemieszczono do tej pozycji wykorzystując kinematykę odwrotną, po czym kostkę umieszczono bezpośrednio między palcami otwartego chwytaka i~zamykano chwytak. Stan akceptowano tylko wtedy, gdy flaga chwycenia potwierdziła trzymanie kostki. W~przeciwnym razie, podobnie jak w~przypadku niepowodzenia kinematyki odwrotnej, epizod rozpoczynał się w~stanie standardowym.
 
-Umieszczenie kostki bezpośrednio w~chwytaku jest efektywne wyłącznie w~symulacji i~służy przyśpieszeniu uczenia. Ewaluację polityk przeprowadzono wyłącznie w oparciu o~standardowe stany początkowe.
+Umieszczenie kostki bezpośrednio w~chwytaku jest efektywne wyłącznie w~symulacji i~służy przyśpieszeniu uczenia. Ewaluację polityk przeprowadzono wyłącznie w~oparciu o~standardowe stany początkowe.
 
 \subsection{Procedura uczenia}
 \label{subsec:procedura-rl}
@@ -193,7 +193,7 @@ Ekspert programowy jest automatem skończonym o~ośmiu fazach, wykonywanych kole
         \texttt{CLOSE} & brak ruchu & zamykany & 8 kroków & 10 \\
         \texttt{LIFT} & pionowo na $z_h$ & zamknięty & $e < \SI{1}{cm}$, kostka uniesiona & 18 \\
         \texttt{TRANSPORT} & kostka nad cel na $z_h$ & zamknięty & $e < \SI{1}{cm}$ & 75 \\
-        \texttt{PLACE} & kostka w punkcie celu & zamknięty & $e < \SI{1}{cm}$ & 16 \\
+        \texttt{PLACE} & kostka w~punkcie celu & zamknięty & $e < \SI{1}{cm}$ & 16 \\
         \texttt{RELEASE} & brak ruchu & otwierany & 8 kroków & 10 \\
         \texttt{SETTLE} & brak ruchu & otwarty & do końca epizodu & - \\
         \bottomrule
@@ -213,7 +213,7 @@ Ekspert w~fazie \texttt{PLACE} prowadzi kostkę bezpośrednio do celu i~otwiera 
 
 \subsection{Konfiguracja modelu Diffusion Policy}
 \label{subsec:dp-config}
-W implementacji Diffusion Policy zastosowano wariant splotowy, oparty na architekturze U-Net 1D z~modulacją FiLM (podrozdział~\ref{subsec:diffusion-policy}). Autorzy metody~\cite{chi2023diffusionpolicy} zalecają go jako punkt wyjścia, ponieważ wymaga mniej strojenia hiperparametrów niż wariant oparty na architekturze transformera. Model uczono od podstaw, bez wstępnie wytrenowanych wag. Warunkiem sieci odszumiającej jest wektor stanu, a~nie obraz, dlatego enkoder wizyjny nie jest potrzebny.
+W~implementacji Diffusion Policy zastosowano wariant splotowy, oparty na architekturze U-Net 1D z~modulacją FiLM (podrozdział~\ref{subsec:diffusion-policy}). Autorzy metody~\cite{chi2023diffusionpolicy} zalecają go jako punkt wyjścia, ponieważ wymaga mniej strojenia hiperparametrów niż wariant oparty na architekturze transformera. Model uczono od podstaw, bez wstępnie wytrenowanych wag. Warunkiem sieci odszumiającej jest wektor stanu, a~nie obraz, dlatego enkoder wizyjny nie jest potrzebny.
 
 Głównym sygnałem przetwarzanym przez sieć (rysunek~\ref{fig:dp-unet}) jest zaszumiona sekwencja akcji $x_k$ o~wymiarze $T_p \times 4 = 16 \times 4$. Sieć uczy się przewidywać szum dodany do sekwencji z~demonstracji, którego poziom określa wylosowany krok dyfuzji~$k$ (równanie~\eqref{eq:ddpm-loss}); wyjściem sieci jest więc przewidywany szum $\hat{\varepsilon}$ o~tym samym wymiarze. Sekwencja przechodzi przez trzy poziomy sieci U-Net, na których długość sekwencji jest kolejno skracana z~16 do 4 kroków, a~następnie odtwarzana. Informację o~bieżącej sytuacji dostarcza wektor warunkujący~$c$. Powstaje on przez konkatenację dwóch wektorów. Pierwszym jest reprezentacja kroku~$k$, uzyskana przez osadzenie sinusoidalne (z~ang. \textit{sinusoidal embedding}) przetworzone następnie przez perceptron wielowarstwowy do wymiaru 256. Drugim są dwie kolejne obserwacje $o_{t-1}$ i~$o_t$, spłaszczone do wektora o~wymiarze $2 \times 17 = 34$. Wektor~$c$ o~wymiarze 290 trafia do każdego bloku rezydualnego przez modulację FiLM: na jego podstawie wyznaczane są skala~$\gamma$ i~przesunięcie~$\beta$ cech każdego kanału.
 
@@ -282,4 +282,4 @@ Liczebność zbiorów demonstracji na podstawie których trenowano model Diffusi
 
 W~odróżnieniu od polityk SAC, które na poziomie L3 oceniano bez dodatkowego uczenia (podrozdział~\ref{subsec:procedura-rl}), model Diffusion Policy wytrenowano również na demonstracjach z~zaburzeniami. Zebranie takich demonstracji jest tanie, ponieważ ekspert programowy przeplanowuje ruch w~reakcji na zaburzenie (podrozdział~\ref{subsec:ekspert}). Klonowanie zachowania nie nauczy się natomiast reakcji, której nie ma w~danych. Zbiór poziomu L3 obejmuje także demonstracje z~poziomu L2, tak aby model zachował umiejętność wykonania zadania bez zaburzeń. Na poziomie L3 oceniano oba modele Diffusion Policy: wytrenowany na L2, porównywalny z~SAC, oraz wytrenowany na L3. Porównanie wyników omówiono w~następnym rozdziale.
 
-Do końcowej ewaluacji w~środowisku wybierano punkt kontrolny modelu (z~ang. \textit{checkpoint}) najbliższy minimum funkcji straty na zbiorze walidacyjnym. Było to konieczne, ponieważ zarówno na poziomie L2, jak i~L3 przyjęty budżet treningowy wykraczał poza punkt optimum, co prowadziło do zjawiska przeuczenia (z~ang. \textit{overfitting}) w~późniejszej fazie uczenia. Na poziomie L1 przeuczenie nie wystąpiło i ewaluowano model końcowy.
+Do końcowej ewaluacji w~środowisku wybierano punkt kontrolny modelu (z~ang. \textit{checkpoint}) najbliższy minimum funkcji straty na zbiorze walidacyjnym. Było to konieczne, ponieważ zarówno na poziomie L2, jak i~L3 przyjęty budżet treningowy wykraczał poza punkt optimum, co prowadziło do zjawiska przeuczenia (z~ang. \textit{overfitting}) w~późniejszej fazie uczenia. Na poziomie L1 przeuczenie nie wystąpiło i~ewaluowano model końcowy.
