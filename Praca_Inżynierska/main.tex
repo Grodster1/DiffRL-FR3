@@ -83,7 +83,13 @@ The aim of this thesis is to compare reinforcement learning methods with Diffusi
   należy ją zmienić lub usunąć w całości polecenie
   \texttt{$\backslash$dedication}}
 
-\tableofcontents %spis treści
+% Spis treści ścieśniony, żeby zmieścił się na jednej stronie:
+% mniejszy odstęp przed rozdziałem (1.0em -> 0.4em) i interlinia 0.95 tylko w spisie.
+\makeatletter
+\patchcmd{\l@chapter}{\vskip 1.0em}{\vskip 0.4em}{}{}
+\makeatother
+{\linespread{0.95}\selectfont
+\tableofcontents} %spis treści
 
 \include{chapters/01_wstep}
 

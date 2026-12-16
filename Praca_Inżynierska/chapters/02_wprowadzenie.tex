@@ -3,7 +3,7 @@
 Uczenie maszynowe obejmuje metody, w~których zachowanie systemu wynika z~danych, a~nie z~jawnie zaprogramowanych reguł. Wyróżnia się w~nim trzy podstawowe paradygmaty: uczenie nadzorowane, nienadzorowane oraz uczenie ze wzmocnieniem~\cite{sutton2018rl}. W~rozdziale przedstawiono podstawy teoretyczne metod porównywanych w~niniejszej pracy. Omówiono podstawy uczenia ze wzmocnieniem, koncentrując się na algorytmach SAC i~PPO, a~także uczenie przez naśladowanie reprezentowane przez metodę Diffusion Policy. Przedstawiono również zagadnienia kinematyki prostej i~odwrotnej manipulatora, stanowiące fundament wspólnego toru sterowania robotem oraz przyjętej przestrzeni akcji.
 
 \section{Uczenie ze wzmocnieniem}
-Uczenie ze wzmocnieniem (z~ang. \textit{reinforcement learning}, RL) to jedna z~gałęzi uczenia maszynowego, obok uczenia nadzorowanego i~nienadzorowanego~\cite{sutton2018rl}. Dotyczy ono problemu podejmowania decyzji przez agenta uczącego się poprzez interakcję ze środowiskiem. W~przeciwieństwie do uczenia nadzorowanego, agent nie dysponuje tu gotowymi wzorcami prawidłowych decyzji. Jedyną informacją zwrotną, na której może się opierać, jest skalarna nagroda oceniająca skutek akcji w~danym kroku. Interakcja agenta ze środowiskiem przebiega w~dyskretnych krokach czasowych. W~kroku $t$ agent obserwuje stan środowiska $s_t$ i~na jego podstawie wybiera akcję $a_t$ zgodnie ze swoją polityką $\pi$. W~ogólnym przypadku polityka jest stochastyczna, tzn. określa rozkład prawdopodobieństwa akcji w~danym stanie $\pi(a \mid s)$; polityka deterministyczna, przypisująca każdemu stanowi jedną akcję, stanowi jej szczególny przypadek. W~odpowiedzi na wybraną akcję środowisko przechodzi do nowego stanu $s_{t+1}$ i~zwraca agentowi nagrodę $r_t$. Zakłada się przy tym pełną obserwowalność, tzn. że obserwacja dostępna agentowi zawiera całą informację o~stanie istotną dla podejmowania decyzji.
+Uczenie ze wzmocnieniem (RL) to jedna z~gałęzi uczenia maszynowego, obok uczenia nadzorowanego i~nienadzorowanego~\cite{sutton2018rl}. Dotyczy ono problemu podejmowania decyzji przez agenta uczącego się poprzez interakcję ze środowiskiem. W~przeciwieństwie do uczenia nadzorowanego, agent nie dysponuje tu gotowymi wzorcami prawidłowych decyzji. Jedyną informacją zwrotną, na której może się opierać, jest skalarna nagroda oceniająca skutek akcji w~danym kroku. Interakcja agenta ze środowiskiem przebiega w~dyskretnych krokach czasowych. W~kroku $t$ agent obserwuje stan środowiska $s_t$ i~na jego podstawie wybiera akcję $a_t$ zgodnie ze swoją polityką $\pi$. W~ogólnym przypadku polityka jest stochastyczna, tzn. określa rozkład prawdopodobieństwa akcji w~danym stanie $\pi(a \mid s)$; polityka deterministyczna, przypisująca każdemu stanowi jedną akcję, stanowi jej szczególny przypadek. W~odpowiedzi na wybraną akcję środowisko przechodzi do nowego stanu $s_{t+1}$ i~zwraca agentowi nagrodę $r_t$. Zakłada się przy tym pełną obserwowalność, tzn. że obserwacja dostępna agentowi zawiera całą informację o~stanie istotną dla podejmowania decyzji.
 \begin{figure}[htbp]
     \centering
     \input{utils/rl_loop}
@@ -11,7 +11,7 @@ Uczenie ze wzmocnieniem (z~ang. \textit{reinforcement learning}, RL) to jedna z~
     \label{fig:rl-petla}
 \end{figure}
 
-Formalnie, model ten opisuje się jako proces decyzyjny Markowa (z~ang. \textit{Markov decision process}, MDP), definiowany jako krotka $(\mathcal{S}, \mathcal{A}, P, r, \rho_0, \gamma)$~\cite{sutton2018rl}, gdzie:
+Formalnie, model ten opisuje się jako proces decyzyjny Markowa (z~ang. \textit{Markov Decision Process}, MDP), definiowany jako krotka $(\mathcal{S}, \mathcal{A}, P, r, \rho_0, \gamma)$~\cite{sutton2018rl}, gdzie:
 
 \begin{itemize}
     \item$\mathcal{S}$ -- zbiór stanów środowiska,
@@ -63,13 +63,13 @@ Z~tych definicji wynika zależność
     \label{eq:v-q-relation}
 \end{equation}
 
-Funkcje wartości spełniają rekurencyjne zależności, zwane równaniami Bellmana~\cite{sutton2018rl}, zgodnie z~którymi wartość stanu (lub pary stan--akcja) jest równa oczekiwanej sumie nagrody natychmiastowej i~zdyskontowanej wartości następnego stanu:
+Funkcje wartości spełniają rekurencyjne zależności, zwane równaniami Bellmana~\cite{sutton2018rl}, zgodnie z~którymi wartość stanu (lub pary stan--akcja) jest równa oczekiwanej sumie nagrody natychmiastowej i~zdyskontowanej wartości następnego stanu
 \begin{equation}
     V^{\pi}(s) = \mathbb{E}_{a \sim \pi(\cdot \mid s),\; s' \sim P(\cdot \mid s, a)}
     \left[ r(s, a, s') + \gamma V^{\pi}(s') \right].
     \label{eq:bellman-v}
 \end{equation}
-\noindent Analogicznie, funkcja wartości akcji spełnia zależność:
+\noindent Analogicznie, funkcja wartości akcji spełnia zależność
 \begin{equation}
     Q^{\pi}(s, a) = \mathbb{E}_{s' \sim P(\cdot \mid s, a)}
     \left[ r(s, a, s') + \gamma V^{\pi}(s') \right].
@@ -82,7 +82,7 @@ W~zadaniach o~ciągłych przestrzeniach stanów i~akcji nie da się dokładnie w
     V_\phi(s_t) \approx r_t + \gamma V_\phi(s_{t+1}).
     \label{eq:bellman-v-approx}
 \end{equation}
-Różnicę między prawą a~lewą stroną nazywa się błędem różnicy czasowej (z~ang. \textit{temporal difference error}, TD error)~\cite{sutton2018rl}
+Różnicę między prawą a~lewą stroną nazywa się błędem różnicy czasowej (z~ang. \textit{Temporal Difference error}, TD error)~\cite{sutton2018rl}
 \begin{equation}
     \delta_t = r_t + \gamma V_\phi(s_{t+1}) - V_\phi(s_t).
     \label{eq:td-error}
@@ -108,7 +108,7 @@ Miarą losowości polityki jest jej entropia, którą w~stanie $s$ definiuje si�
 \end{equation}
 Wysoka wartość entropii wskazuje na bardziej równomierny rozkład prawdopodobieństwa w~przestrzeni akcji, natomiast niska wartość oznacza większą koncentrację prawdopodobieństwa na wybranych akcjach.
 
-W~algorytmie SAC entropię~\eqref{eq:entropy-sac} uwzględnia się bezpośrednio w~funkcji celu agenta. W~ten sposób standardowe sformułowanie~\eqref{eq:objective} jest rozszerzone o~premię za losowość polityki w~każdym kroku~\cite{haarnoja2018sac}:
+W~algorytmie SAC entropię~\eqref{eq:entropy-sac} uwzględnia się bezpośrednio w~funkcji celu agenta. W~ten sposób standardowe sformułowanie~\eqref{eq:objective} jest rozszerzone o~premię za losowość polityki w~każdym kroku~\cite{haarnoja2018sac}
 \begin{equation}
     J_{\mathcal{H}}(\pi) = \mathbb{E}_{s_0 \sim \rho_0,\, \pi}\left[
     \sum_{t=0}^{\infty} \gamma^{t} \left( r_t + \alpha\,
@@ -183,7 +183,7 @@ Drugim kluczowym elementem algorytmu PPO jest funkcja przewagi (z~ang. \textit{a
     A^{\pi}(s, a) = Q^{\pi}(s, a) - V^{\pi}(s).
     \label{eq:advantage}
 \end{equation}
-Dodatnia wartość przewagi oznacza, że akcja okazała się lepsza niż wynikałoby z~oczekiwań wobec polityki, a~ujemna -- że gorsza. W~algorytmie PPO wykorzystuje się jej oszacowanie $\hat{A}_t$, wyznaczane na podstawie trajektorii zebranych bieżącą polityką oraz wartości stanów przewidywanych przez krytyka $V_\phi$. W~praktyce stosuje się w~tym celu uogólnione szacowanie przewagi (z~ang. \textit{generalized advantage estimation}, GAE)~\cite{schulman2015gae}, w~którym przewagę wyraża się jako ważoną sumę błędów różnicy czasowej~\eqref{eq:td-error}:
+Dodatnia wartość przewagi oznacza, że akcja okazała się lepsza niż wynikałoby z~oczekiwań wobec polityki, a~ujemna -- że gorsza. W~algorytmie PPO wykorzystuje się jej oszacowanie $\hat{A}_t$, wyznaczane na podstawie trajektorii zebranych bieżącą polityką oraz wartości stanów przewidywanych przez krytyka $V_\phi$. W~praktyce stosuje się w~tym celu uogólnione szacowanie przewagi (z~ang. \textit{Generalized Advantage Estimation}, GAE)~\cite{schulman2015gae}, w~którym przewagę wyraża się jako ważoną sumę błędów różnicy czasowej~\eqref{eq:td-error}
 \begin{equation}
     \hat{A}_t = \sum_{l=0}^{\infty} (\gamma \lambda)^{l} \, \delta_{t+l},
     \label{eq:gae}
@@ -208,7 +208,7 @@ Podstawowym problemem jest eksploracja środowiska. Nagroda rzadka niesie jedyni
 
 Typowym rozwiązaniem tego problemu jest kształtowanie nagrody (z~ang. \textit{reward shaping}), polegające na rozszerzeniu nagrody za wykonanie zadania o~dodatkowe składniki, które dostarczają agentowi informacji o~postępie w~kolejnych krokach. W~ten sposób otrzymaną nagrodę nazywa się gęstą (z~ang. \textit{dense reward}) lub kształtowaną (z~ang. \textit{shaped reward}). W~zadaniach manipulacji składniki nagrody kształtowanej mogą obejmować na przykład karę proporcjonalną do odległości chwytaka od obiektu, premię za jego uchwycenie lub karę za nadmierne wartości akcji, zniechęcającą do gwałtownych ruchów. Dodatkowe składniki nagrody zmieniają jednak samo zadanie optymalizacji: polityka maksymalizująca nagrodę kształtowaną nie musi odpowiadać polityce optymalnej dla pierwotnego celu. W~zadaniach manipulacji typowe przejawy tego zjawiska to zatrzymanie się chwytaka tuż przy obiekcie, gdy premia za bliskość jest pewna, a~próba chwytu wiąże się z~ryzykiem niepowodzenia, oraz cykliczne zbliżanie się do celu i~oddalanie od niego, jeśli nagroda premiuje samo zbliżanie, nie karząc za oddalanie. Nasuwa się zatem pytanie, czy możliwe jest takie kształtowanie nagrody, które przyspiesza proces uczenia, ale nie zmienia przy tym polityki optymalnej?
 
-Odpowiedzi na to pytanie udzielili Ng i~in.~\cite{ng1999reward}, którzy wykazali, że warunek ten spełnia kształtowanie nagrody oparte na potencjale (z~ang. \textit{potential-based reward shaping}, PBRS). W~tym podejściu dodatkowy składnik nagrody ma postać różnicy wartości funkcji potencjału $\Phi$, zależnej wyłącznie od stanu:
+Odpowiedzi na to pytanie udzielili Ng i~in.~\cite{ng1999reward}, którzy wykazali, że warunek ten spełnia kształtowanie nagrody oparte na potencjale (z~ang. \textit{Potential-Based Reward Shaping}, PBRS). W~tym podejściu dodatkowy składnik nagrody ma postać różnicy wartości funkcji potencjału $\Phi$, zależnej wyłącznie od stanu:
 \begin{equation}
     F(s, s') = \gamma \Phi(s') - \Phi(s),
     \label{eq:pbrs}
@@ -216,7 +216,7 @@ Odpowiedzi na to pytanie udzielili Ng i~in.~\cite{ng1999reward}, którzy wykazal
 gdzie $s'$ oznacza stan następny, a~$\gamma$ to współczynnik dyskontowania z~\eqref{eq:return}. Przy zerowym potencjale stanów terminalnych zdyskontowana suma składników~\eqref{eq:pbrs} wzdłuż trajektorii redukuje się do $-\Phi(s_0)$. Tym samym całkowity zwrot zmienia się jedynie o~stałą zależną od stanu początkowego~$s_0$, co gwarantuje niezmienność polityki optymalnej.
 
 %NOWY AKAPIT
-Gwarancja ta dotyczy jednak polityki optymalnej, a~nie przebiegu uczenia przy ograniczonej liczbie interakcji. W~praktyce stosowana jest również prostsza postać nagrody gęstej, zdefiniowanej bezpośrednio jako ujemny koszt stanu, np. odległości od obiektu lub celu. Zależność nagrody wyłącznie od bieżącego stanu zapobiega oscylacjom wokół celu, a~ujemne wartości w~krokach pośrednich wymuszają szybkie ukończenie zadania. odejście to nie gwarantuje niezmienności polityki optymalnej i~jest wrażliwe na dobór wag. Jego porównanie z~PBRS w~rozważanym zadaniu przedstawiono w~podrozdziale~\ref{subsec:nagroda}.
+Gwarancja ta dotyczy jednak polityki optymalnej, a~nie przebiegu uczenia przy ograniczonej liczbie interakcji. W~praktyce stosowana jest również prostsza postać nagrody gęstej, zdefiniowanej bezpośrednio jako ujemny koszt stanu, np. odległości od obiektu lub celu. Zależność nagrody wyłącznie od bieżącego stanu zapobiega oscylacjom wokół celu, a~ujemne wartości w~krokach pośrednich wymuszają szybkie ukończenie zadania. odejście to nie gwarantuje niezmienności polityki optymalnej i~jest wrażliwe na dobór wag. Jego porównanie z~PBRS w~rozważanym zadaniu przedstawiono w~rozdziale~\ref{subsec:nagroda}.
 
 Nawet przy nagrodzie kształtowanej uczenie zadań wieloetapowych o~długim horyzoncie pozostaje wyzwaniem. Ponieważ epizody rozpoczynają się w~stanach odległych od celu, agent rzadko odwiedza stany odpowiadające końcowym etapom zadania, przez co uczy się ich bardzo wolno. Jednym ze sposobów przeciwdziałania temu problemowi jest modyfikacja rozkładu stanów początkowych $\rho_0$, polegająca na rozpoczynaniu części epizodów w~pobliżu celu. Pozwala to agentowi regularnie osiągać sukces i~otrzymywać nagrodę za końcową fazę ruchu, podczas gdy starty ze standardowego rozkładu zapewniają naukę całego zadania od początku. Rozwinięcie tej idei stanowi mechanizm \textit{reverse curriculum} zaproponowany przez Florensa i~in.~\cite{florensa2018curriculum}.
 
@@ -227,7 +227,7 @@ Uczenie przez naśladowanie (z~ang. \textit{imitation learning}) stanowi jedno z
 Wśród podejść uczenia przez naśladowanie wyróżnia się trzy główne podejścia:
 \begin{itemize}
     \item klonowanie zachowania (z~ang. \textit{behavior cloning}) -- podejście wykorzystujące metodę nadzorowanego uczenia polityki. Bazuje na parach obserwacja--akcja pochodzących z~demonstracji. Polega na bezpośrednim kopiowaniu obserwowanego zachowania. Jest to jedno z~najprostszych i~najczęściej stosowanych podejść,
-    \item odwrotne uczenie ze wzmocnieniem (z~ang. \textit{inverse reinforcement learning}, IRL) -- proces, w~którym na podstawie trajektorii eksperta rekonstruuje się funkcję nagrody wyjaśniającą jego zachowanie, aby na jej podstawie zoptymalizować politykę agenta metodami RL,
+    \item odwrotne uczenie ze wzmocnieniem (z~ang. \textit{Inverse Reinforcement Learning}, IRL) -- proces, w~którym na podstawie trajektorii eksperta rekonstruuje się funkcję nagrody wyjaśniającą jego zachowanie, aby na jej podstawie zoptymalizować politykę agenta metodami RL,
     \item interaktywne uczenie przez naśladowanie (z~ang. \textit{interactive imitation learning}) -- metoda polegająca na dynamicznym i~iteracyjnym pozyskiwaniu demonstracji od eksperta wyłącznie dla tych stanów, które agent faktycznie odwiedza w~trakcie uczenia, co zapobiega propagacji błędów predykcji.
 \end{itemize}
 
@@ -236,7 +236,7 @@ Klonowanie zachowania ma jednak dwie istotne wady. Pierwszą jest kumulacja bł�
 \subsection{Probabilistyczne modele dyfuzyjne}
 \label{sec:ddpm}
 % Rysunek przedstawiający proces w przód i odwrotny
-Probabilistyczne modele dyfuzyjne z~odszumianiem (z~ang. \textit{denoising diffusion probabilistic models}, DDPM) należą do grupy modeli generatywnych~\cite{ho2020ddpm}. Uczą się one rozkładu prawdopodobieństwa danych i~umożliwiają generowanie z~niego nowych próbek. W~sterowaniu robotem pozwala to reprezentować wiele różnych sposobów wykonania tego samego zadania, zamiast ich uśredniania, jak w~przypadku regresji z~błędem średniokwadratowym. Modele DDPM opierają się na dwóch procesach: ustalonym procesie w~przód, stopniowo zaszumiającym dane oraz uczonym procesie odwrotnym, polegającym na ich odszumianiu.
+Probabilistyczne modele dyfuzyjne z~odszumianiem (z~ang. \textit{Denoising Diffusion Probabilistic Models}, DDPM) należą do grupy modeli generatywnych~\cite{ho2020ddpm}. Uczą się one rozkładu prawdopodobieństwa danych i~umożliwiają generowanie z~niego nowych próbek. W~sterowaniu robotem pozwala to reprezentować wiele różnych sposobów wykonania tego samego zadania, zamiast ich uśredniania, jak w~przypadku regresji z~błędem średniokwadratowym. Modele DDPM opierają się na dwóch procesach: ustalonym procesie w~przód, stopniowo zaszumiającym dane oraz uczonym procesie odwrotnym, polegającym na ich odszumianiu.
 
 Proces w~przód (z~ang. \textit{forward process}) polega na iteracyjnym dodawaniu szumu gaussowskiego do oryginalnej próbki danych $x_0$. Proces ten jest łańcuchem Markowa~\cite{ho2020ddpm}; przekształcenie w~kroku $k$ zależy wyłącznie od próbki z~kroku poprzedniego $x_{k-1}$. Jest on przy tym ustalony, tzn. nie zawiera parametrów podlegających uczeniu
 \begin{equation}
@@ -260,7 +260,7 @@ gdzie $x_0$ to próbka z~danych uczących, $k$ jest losowane jednostajnie ze zbi
 
 Generowanie nowej próbki rozpoczyna się od czystego szumu $x_K \sim \mathcal{N}(0, I)$. W~każdym kolejnym kroku sieć odszumiająca przewiduje szum dodany do próbki $x_k$, a~następnie na tej podstawie wyznaczana jest próbka $x_{k-1}$. W~metodzie DDPM do każdego kroku, z~wyjątkiem ostatniego, dodaje się niewielki losowy szum, dzięki czemu proces generowania pozostaje stochastyczny. Po wykonaniu $K$ kroków otrzymuje się próbkę $x_0$, odpowiadającą rozkładowi danych uczących.
 
-Wadą takiego podejścia jest wysoki koszt obliczeniowy. Wygenerowanie jednej próbki wymaga $K$ kolejnych wywołań sieci, a~typowe wartości $K$ sięgają setek kroków. Rozwiązaniem tego problemu jest metoda DDIM (z~ang. \textit{denoising diffusion implicit models})~\cite{song2021ddim}. Jej autorzy zauważyli, że funkcja straty zdefiniowana w~równaniu~\eqref{eq:ddpm-loss} zależy wyłącznie od rozkładu brzegowego $x_k$ opisanego postacią zamkniętą~\eqref{eq:forward-closed}, a~nie od tego, czy proces w~przód jest łańcuchem Markowa. Pozwala to na zdefiniowanie alternatywnego, niemarkowskiego procesu zaszumiania, który prowadzi do identycznego rozkładu $x_k$. Główną zaletą takiego podejścia jest to, że metoda DDIM wykorzystuje dokładnie tę samą, już wytrenowaną sieć odszumiającą $\varepsilon_\psi$. Zmianie ulega jedynie proces odszumiania podczas generowania nowych próbek. Ponieważ proces nie musi być łańcuchem Markowa, generowanie można prowadzić na podciągu kroków, np. co dziesiątym z~$K$, zamiast na wszystkich, co bezpośrednio skraca czas generowania. Ponadto, zamiast dodawać w~każdym kroku losowy szum, można wyzerować wariancję przejścia. Proces odszumiania staje się wówczas deterministyczny: ten sam szum początkowy $x_K$ prowadzi zawsze do tej samej próbki $x_0$, przy niewielkiej utracie jakości nawet przy niewielkiej liczbie kroków.
+Wadą takiego podejścia jest wysoki koszt obliczeniowy. Wygenerowanie jednej próbki wymaga $K$ kolejnych wywołań sieci, a~typowe wartości $K$ sięgają setek kroków. Rozwiązaniem tego problemu jest metoda DDIM (z~ang. \textit{Denoising Diffusion Implicit Models})~\cite{song2021ddim}. Jej autorzy zauważyli, że funkcja straty zdefiniowana w~równaniu~\eqref{eq:ddpm-loss} zależy wyłącznie od rozkładu brzegowego $x_k$ opisanego postacią zamkniętą~\eqref{eq:forward-closed}, a~nie od tego, czy proces w~przód jest łańcuchem Markowa. Pozwala to na zdefiniowanie alternatywnego, niemarkowskiego procesu zaszumiania, który prowadzi do identycznego rozkładu $x_k$. Główną zaletą takiego podejścia jest to, że metoda DDIM wykorzystuje dokładnie tę samą, już wytrenowaną sieć odszumiającą $\varepsilon_\psi$. Zmianie ulega jedynie proces odszumiania podczas generowania nowych próbek. Ponieważ proces nie musi być łańcuchem Markowa, generowanie można prowadzić na podciągu kroków, np. co dziesiątym z~$K$, zamiast na wszystkich, co bezpośrednio skraca czas generowania. Ponadto, zamiast dodawać w~każdym kroku losowy szum, można wyzerować wariancję przejścia. Proces odszumiania staje się wówczas deterministyczny: ten sam szum początkowy $x_K$ prowadzi zawsze do tej samej próbki $x_0$, przy niewielkiej utracie jakości nawet przy niewielkiej liczbie kroków.
 
 \subsection{Diffusion Policy}
 \label{subsec:diffusion-policy}
@@ -274,11 +274,11 @@ Proces generowania sekwencji akcji opiera się na trzech horyzontach:
     \item $T_a$ -- horyzont wykonania ($T_a \leq T_p$), określający, ile spośród $T_p$ przewidzianych akcji zostaje wykonanych.
 \end{itemize}
 Po wykonaniu pierwszych $T_a$ akcji model ponownie generuje sekwencję akcji na podstawie aktualnych obserwacji (z~ang. \textit{receding horizon}). 
-Opisany mechanizm odpowiada idei regulacji predykcyjnej (z~ang. \textit{model predictive control}, MPC): plan wyznaczany jest na dłuższym horyzoncie, wykonywany jest jedynie jego początek, a~następnie plan jest wyznaczany ponownie na podstawie nowych obserwacji. Pozwala to polityce reagować na zmiany w~środowisku przy jednoczesnym zachowaniu spójności generowanego ruchu~\cite{chi2023diffusionpolicy}.
+Opisany mechanizm odpowiada idei regulacji predykcyjnej (z~ang. \textit{Model Predictive Control}, MPC): plan wyznaczany jest na dłuższym horyzoncie, wykonywany jest jedynie jego początek, a~następnie plan jest wyznaczany ponownie na podstawie nowych obserwacji. Pozwala to polityce reagować na zmiany w~środowisku przy jednoczesnym zachowaniu spójności generowanego ruchu~\cite{chi2023diffusionpolicy}.
 
-Przewidywanie całych sekwencji akcji ma istotne znaczenie w~przypadku wielomodalnych demonstracji. Kolejne akcje w~obrębie sekwencji pochodzą z~jednej próbki modelu, a~więc odpowiadają jednemu sposobowi wykonania zadania. Gdyby każda akcja była generowana niezależnie, polityka mogłaby w~kolejnych krokach przełączać się między różnymi trybami zachowania obecnymi w~demonstracjach, co prowadziłoby do niespójnego ruchu. Ponadto wykonywanie sekwencji akcji zmniejsza liczbę decyzji podejmowanych przez politykę, ograniczając zjawisko kumulacji błędów opisane w~podrozdziale~\ref{sec:imitation-learning}. Dobór horyzontu wykonania $T_a$ stanowi przy tym kompromis: zbyt długi ogranicza zdolność polityki do reagowania na zmiany w~środowisku, a~zbyt krótki osłabia spójność czasową ruchu.
+Przewidywanie całych sekwencji akcji ma istotne znaczenie w~przypadku wielomodalnych demonstracji. Kolejne akcje w~obrębie sekwencji pochodzą z~jednej próbki modelu, a~więc odpowiadają jednemu sposobowi wykonania zadania. Gdyby każda akcja była generowana niezależnie, polityka mogłaby w~kolejnych krokach przełączać się między różnymi trybami zachowania obecnymi w~demonstracjach, co prowadziłoby do niespójnego ruchu. Ponadto wykonywanie sekwencji akcji zmniejsza liczbę decyzji podejmowanych przez politykę, ograniczając zjawisko kumulacji błędów opisane w~rozdziale~\ref{sec:imitation-learning}. Dobór horyzontu wykonania $T_a$ stanowi przy tym kompromis: zbyt długi ogranicza zdolność polityki do reagowania na zmiany w~środowisku, a~zbyt krótki osłabia spójność czasową ruchu.
 
-W~oryginalnej pracy~\cite{chi2023diffusionpolicy} zaproponowano dwie architektury sieci odszumiającej: jednowymiarową sieć splotową (z~ang. \textit{convolutional neural network}, CNN) o~architekturze U-Net~\cite{ronneberger2015unet} oraz sieć opartą na architekturze transformera~\cite{vaswani2017attention}.
+W~oryginalnej pracy~\cite{chi2023diffusionpolicy} zaproponowano dwie architektury sieci odszumiającej: jednowymiarową sieć splotową (z~ang. \textit{Convolutional Neural Network}, CNN) o~architekturze U-Net~\cite{ronneberger2015unet} oraz sieć opartą na architekturze transformera~\cite{vaswani2017attention}.
 Wariant splotowy (U-Net 1D) wykorzystuje operację splotu działającą wzdłuż osi czasu sekwencji akcji, a~obserwacje i~numer kroku dyfuzji przekazuje się do sieci przez modulację FiLM~\cite{perez2017film}. Z~kolei wariant oparty na architekturze transformera przetwarza sekwencję akcji jako ciąg tokenów, a~obserwacje dołącza się poprzez mechanizm uwagi (z~ang. \textit{attention}). Według autorów~\cite{chi2023diffusionpolicy} wariant splotowy osiąga dobre wyniki w~większości zadań bez konieczności strojenia hiperparametrów, dlatego w~niniejszej pracy wykorzystano ten wariant. Szczegóły dotyczące implementacji znajdują się w~sekcji~\ref{subsec:dp-config}.
 
 \section{Kinematyka manipulatora}
@@ -297,7 +297,7 @@ Przekształcenie to wyraża się iloczynem macierzy kolejnych ogniw oraz stałej
     K(q) = A_0^1(q_1)\,A_1^2(q_2) \cdots A_{6}^{7}(q_7)\,A_7^{e},
     \label{eq:kinematyka-zapis-macierzowy}
 \end{equation}
-gdzie $A_{i-1}^i(q_i) \in \mathrm{SE}(3)$ jest macierzą przekształcenia jednorodnego, opisującą położenie i~orientację układu współrzędnych $\{i\}$, związanego z~$i$-tym ogniwem, względem układu poprzedniego $\{i-1\}$, natomiast $A_7^{e}$ opisuje stałe przekształcenie z~układu ostatniego ogniwa do punktu sterowanego narzędzia (z~ang. \textit{tool center point}, TCP), położonego między palcami chwytaka. Zgodnie z~konwencją Denavita--Hartenberga macierz przekształcenia dla przegubu obrotowego ma postać~\cite{tchon2018robotyka}
+gdzie $A_{i-1}^i(q_i) \in \mathrm{SE}(3)$ jest macierzą przekształcenia jednorodnego, opisującą położenie i~orientację układu współrzędnych $\{i\}$, związanego z~$i$-tym ogniwem, względem układu poprzedniego $\{i-1\}$, natomiast $A_7^{e}$ opisuje stałe przekształcenie z~układu ostatniego ogniwa do punktu sterowanego narzędzia (z~ang. \textit{Tool Center Point}, TCP), położonego między palcami chwytaka. Zgodnie z~konwencją Denavita--Hartenberga macierz przekształcenia dla przegubu obrotowego ma postać~\cite{tchon2018robotyka}
 \begin{equation}
     A_{i-1}^i(q_i) = \mathrm{Rot}(Z, q_i)\,\mathrm{Trans}(Z, d_i)\,
     \mathrm{Trans}(X, a_i)\,\mathrm{Rot}(X, \alpha_i),
@@ -363,7 +363,7 @@ Po podstawieniu do~\eqref{eq:ik-uklad} otrzymuje się
     \Delta q = J_M^T(J_M J_M^T)^{-1}e(q).
     \label{eq:ik-moore-penrose}
 \end{equation}
-Wygodnym narzędziem analizy odwrotnego zadania kinematyki jest rozkład jakobianu według wartości osobliwych (z~ang. \textit{singular value decomposition}, SVD)~\cite{tchon2018robotyka} 
+Wygodnym narzędziem analizy odwrotnego zadania kinematyki jest rozkład jakobianu według wartości osobliwych (z~ang. \textit{Singular Value Decomposition}, SVD)~\cite{tchon2018robotyka} 
 \begin{equation}
     J_M(q) = U \Sigma V^T, \qquad
     \Sigma = \begin{bmatrix} \operatorname{diag}(\sigma_1, \dots, \sigma_6) & 0 \end{bmatrix},
@@ -378,7 +378,7 @@ Pseudoodwrotność jakobianu można wyrazić za pomocą rozkładu~\eqref{eq:svd}
 \end{equation} gdzie $u_i$ i~$v_i$ oznaczają $i$-te kolumny macierzy $U$ i~$W$. W~pobliżu konfiguracji osobliwych najmniejsza wartość osobliwa $\sigma_6$ dąży do zera, przez co czynnik $1/\sigma_6$ w~\eqref{eq:pinv-svd} rośnie nieograniczenie, a~wraz z~nim wyznaczane przyrosty położeń przegubów.
 
 
-W~celu wyeliminowania niestabilności występujących w~metodzie pseudoodwrotności w~otoczeniu konfiguracji osobliwych stosuje się metodę tłumionych najmniejszych kwadratów (z~ang. \textit{damped least squares}, DLS)~\cite{wampler1986dls, nakamura1986dls}. Zamiast dążyć do dokładnego rozwiązania układu~\eqref{eq:ik-uklad}, metoda DLS wprowadza kompromis pomiędzy dokładnością odwzorowania zadanej trajektorii a~wielkością generowanych przyrostów współrzędnych przegubowych. Przyrost $\Delta q$ wyznacza się jako minimum funkcji
+W~celu wyeliminowania niestabilności występujących w~metodzie pseudoodwrotności w~otoczeniu konfiguracji osobliwych stosuje się metodę tłumionych najmniejszych kwadratów (z~ang. \textit{Damped Least Squares}, DLS)~\cite{wampler1986dls, nakamura1986dls}. Zamiast dążyć do dokładnego rozwiązania układu~\eqref{eq:ik-uklad}, metoda DLS wprowadza kompromis pomiędzy dokładnością odwzorowania zadanej trajektorii a~wielkością generowanych przyrostów współrzędnych przegubowych. Przyrost $\Delta q$ wyznacza się jako minimum funkcji
 \begin{equation}
     E(\Delta q) = \left\| J_M \Delta q - e \right\|^2 + \lambda^2 \left\| \Delta q \right\|^2,
     \label{eq:dls-min}
