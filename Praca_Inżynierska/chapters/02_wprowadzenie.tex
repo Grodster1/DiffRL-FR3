@@ -19,7 +19,7 @@ Formalnie, model ten opisuje się jako proces decyzyjny Markowa (z~ang. \textit{
     \item{$P(s' \mid s, a)$} -- prawdopodobieństwo przejścia do stanu $s'$ po wykonaniu akcji $a$ w~stanie $s$,
     \item{$r(s, a, s')$} -- funkcja nagrody, zależna od stanu, wykonanej akcji oraz stanu następnego; nagroda otrzymywana w~kroku $t$ wynosi $r_t = r(s_t, a_t, s_{t+1})$,
     \item$\rho_0$ -- rozkład stanów początkowych,
-    \item{$\gamma \in [0, 1)$} -- współczynnik dyskontowania przyszłych nagród.
+    \item{$\gamma \in [0;\ 1)$} -- współczynnik dyskontowania przyszłych nagród.
 \end{itemize}
 
 Podstawą tego modelu jest własność Markowa, zgodnie z~którą rozkład następnego stanu zależy wyłącznie od stanu bieżącego i~podjętej w~nim akcji, a~nie od wcześniejszej historii interakcji
@@ -99,7 +99,7 @@ Drugim istotnym kryterium podziału metod RL jest  to, czego uczy się algorytm.
 Algorytmy wykorzystane w~niniejszej pracy, SAC i~PPO, należą do metod typu aktor--krytyk. Różnią się sposobem aktualizacji aktora oraz tym, czy działają w~trybie \textit{on-policy}, czy \textit{off-policy}.
 
 \subsection{Soft Actor-Critic}
-Soft Actor-Critic (SAC)~\cite{haarnoja2018sac, haarnoja2018apps} jest bezmodelowym algorytmem typu aktor--krytyk działającym w~trybie off-policy, przeznaczonym dla ciągłych przestrzeni akcji. Kluczową cechą wyróżniającą go na tle innych algorytmów RL jest maksymalizacja entropii polityki. Oznacza to, że agent dąży nie tylko do maksymalizacji oczekiwanego zwrotu, ale również do utrzymania wysokiej losowości polityki, co przeciwdziała przedwczesnej zbieżności do polityk deterministycznych i~sprzyja eksploracji środowiska.
+Soft Actor-Critic (SAC)~\cite{haarnoja2018sac, haarnoja2018apps} jest bezmodelowym algorytmem typu aktor--krytyk działającym w~trybie \textit{off-policy}, przeznaczonym dla ciągłych przestrzeni akcji. Kluczową cechą wyróżniającą go na tle innych algorytmów RL jest maksymalizacja entropii polityki. Oznacza to, że agent dąży nie tylko do maksymalizacji oczekiwanego zwrotu, ale również do utrzymania wysokiej losowości polityki, co przeciwdziała przedwczesnej zbieżności do polityk deterministycznych i~sprzyja eksploracji środowiska.
 
 Miarą losowości polityki jest jej entropia, którą w~stanie $s$ definiuje się jako
 \begin{equation}
@@ -115,7 +115,7 @@ W~algorytmie SAC entropię~\eqref{eq:entropy-sac} uwzględnia się bezpośrednio
     \mathcal{H}\left(\pi(\cdot \mid s_t)\right) \right) \right],
     \label{eq:objective-sac}
 \end{equation}
-współczynnik $\alpha>0$, nazywany temperaturą, określa wagę członu entropii względem nagrody, w~związku z~tym kontroluje losowość optymalnej polityki. Im większa jest jej wartość, tym silniej premiowana jest eksploracja, natomiast gdy $\alpha \rightarrow 0$, to funkcja celu sprowadza się do \eqref{eq:objective}.
+gdzie współczynnik $\alpha>0$, nazywany temperaturą, określa wagę członu entropii względem nagrody, w~związku z~tym kontroluje losowość optymalnej polityki. Im większa jest jej wartość, tym silniej premiowana jest eksploracja, natomiast gdy $\alpha \rightarrow 0$, to funkcja celu sprowadza się do \eqref{eq:objective}.
 
 Modyfikacja funkcji celu niesie ze sobą odpowiednie zmiany w~funkcjach wartości, które w~algorytmie SAC przyjmują postać miękką (z~ang. \textit{soft}), od której pochodzi nazwa algorytmu. Miękka funkcja wartości stanu jest zdefiniowana poprzez rozszerzenie relacji~\eqref{eq:v-q-relation} o~człon entropii
 \begin{equation}
@@ -148,7 +148,7 @@ W~praktyce funkcję wartości akcji aproksymuje się siecią neuronową $Q_\phi(
 \end{equation}
 gdzie $\hat{Q}$ oznacza cel uczenia, czyli jednopróbkowe oszacowanie prawej strony~\eqref{eq:bellman-q-sac} wyznaczone na podstawie przejścia $(s, a, r, s', d)$. 
 
-W~praktyce, krok poprawy~\eqref{eq:soft-policy-improvement} realizuje się przez minimalizację funkcji straty aktora, która po rozpisaniu dywergencji KL i~pominięciu stałej normalizującej $Z$, niezależnej od parametrów polityki, przyjmuje postać
+W~praktyce krok poprawy~\eqref{eq:soft-policy-improvement} realizuje się przez minimalizację funkcji straty aktora, która po rozpisaniu dywergencji KL i~pominięciu stałej normalizującej $Z$, niezależnej od parametrów polityki, przyjmuje postać
 \begin{equation}
     J_\pi(\theta) = \mathbb{E}_{s \sim \mathcal{D}} \left[
     \mathbb{E}_{a \sim \pi_\theta(\cdot \mid s)} \left[
@@ -216,7 +216,7 @@ Odpowiedzi na to pytanie udzielili Ng i~in.~\cite{ng1999reward}, którzy wykazal
 gdzie $s'$ oznacza stan następny, a~$\gamma$ to współczynnik dyskontowania z~\eqref{eq:return}. Przy zerowym potencjale stanów terminalnych zdyskontowana suma składników~\eqref{eq:pbrs} wzdłuż trajektorii redukuje się do $-\Phi(s_0)$. Tym samym całkowity zwrot zmienia się jedynie o~stałą zależną od stanu początkowego~$s_0$, co gwarantuje niezmienność polityki optymalnej.
 
 %NOWY AKAPIT
-Gwarancja ta dotyczy jednak polityki optymalnej, a~nie przebiegu uczenia przy ograniczonej liczbie interakcji. W~praktyce stosowana jest również prostsza postać nagrody gęstej, zdefiniowanej bezpośrednio jako ujemny koszt stanu, np. odległości od obiektu lub celu. Zależność nagrody wyłącznie od bieżącego stanu zapobiega oscylacjom wokół celu, a~ujemne wartości w~krokach pośrednich wymuszają szybkie ukończenie zadania. odejście to nie gwarantuje niezmienności polityki optymalnej i~jest wrażliwe na dobór wag. Jego porównanie z~PBRS w~rozważanym zadaniu przedstawiono w~rozdziale~\ref{subsec:nagroda}.
+Gwarancja ta dotyczy jednak polityki optymalnej, a~nie przebiegu uczenia przy ograniczonej liczbie interakcji. W~praktyce stosowana jest również prostsza postać nagrody gęstej, zdefiniowanej bezpośrednio jako ujemny koszt stanu, np. odległości od obiektu lub celu. Zależność nagrody wyłącznie od bieżącego stanu zapobiega oscylacjom wokół celu, a~ujemne wartości w~krokach pośrednich wymuszają szybkie ukończenie zadania. Podejście to nie gwarantuje niezmienności polityki optymalnej i~jest wrażliwe na dobór wag. Jego porównanie z~PBRS w~rozważanym zadaniu przedstawiono w~rozdziale~\ref{subsec:nagroda}.
 
 Nawet przy nagrodzie kształtowanej uczenie zadań wieloetapowych o~długim horyzoncie pozostaje wyzwaniem. Ponieważ epizody rozpoczynają się w~stanach odległych od celu, agent rzadko odwiedza stany odpowiadające końcowym etapom zadania, przez co uczy się ich bardzo wolno. Jednym ze sposobów przeciwdziałania temu problemowi jest modyfikacja rozkładu stanów początkowych $\rho_0$, polegająca na rozpoczynaniu części epizodów w~pobliżu celu. Pozwala to agentowi regularnie osiągać sukces i~otrzymywać nagrodę za końcową fazę ruchu, podczas gdy starty ze standardowego rozkładu zapewniają naukę całego zadania od początku. Rozwinięcie tej idei stanowi mechanizm \textit{reverse curriculum} zaproponowany przez Florensa i~in.~\cite{florensa2018curriculum}.
 
@@ -244,12 +244,12 @@ Proces w~przód (z~ang. \textit{forward process}) polega na iteracyjnym dodawani
     \qquad \varepsilon_k \sim \mathcal{N}(0, I).
     \label{eq:forward-step}
 \end{equation}
-Ciąg parametrów $(\beta_1, \beta_2, \dots, \beta_K)$, gdzie $\beta_k \in (0, 1)$, nazywany jest harmonogramem wariancji (z~ang. \textit{variance schedule}). Wielokrotne zastosowanie~\eqref{eq:forward-step} sprowadza się do sumy niezależnych zmiennych gaussowskich, która również ma rozkład normalny. Pozwala to uzyskać próbkę z~dowolnego kroku $k$ za pomocą jednego przekształcenia, bez wykonywania kroków pośrednich
+Ciąg parametrów $(\beta_1, \beta_2, \dots, \beta_K)$, gdzie $\beta_k \in (0;\ 1)$, nazywany jest harmonogramem wariancji (z~ang. \textit{variance schedule}). Wielokrotne zastosowanie~\eqref{eq:forward-step} sprowadza się do sumy niezależnych zmiennych gaussowskich, która również ma rozkład normalny. Pozwala to uzyskać próbkę z~dowolnego kroku $k$ za pomocą jednego przekształcenia, bez wykonywania kroków pośrednich
 \begin{equation}
     x_k = \sqrt{\bar\alpha_k} x_0 + \sqrt{1 - \bar\alpha_k} \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I),
     \label{eq:forward-closed}
 \end{equation}
-gdzie $\bar\alpha_k = \prod_{i=1}^{k}(1 - \beta_i)$ określa, jaka część sygnału pierwotnej próbki pozostaje po $k$ krokach. Wielkość ta nie jest w~żadnym stopniu związana z~temperaturą $\alpha$ algorytmu SAC. Ponieważ wartość $\bar\alpha_k$ maleje wraz z~$k$, informacja o~oryginalnej próbce ulega zatarciu. Przy odpowiednio dobranej liczbie kroków $K$ i~harmonogramie wariancji, rozkład $x_K$ staje się niemal nieodróżnialny od standardowego rozkładu normalnego $\mathcal{N}(0, I)$. 
+gdzie $\bar\alpha_k = \prod_{i=1}^{k}(1 - \beta_i)$ określa, jaka część sygnału pierwotnej próbki pozostaje po $k$ krokach. Wielkość ta nie jest w~żadnym stopniu związana z~temperaturą $\alpha$ algorytmu SAC. Ponieważ wartość $\bar\alpha_k$ maleje wraz z~$k$, informacja o~oryginalnej próbce ulega zatarciu. Przy odpowiednio dobranej liczbie kroków $K$ i~harmonogramie wariancji rozkład $x_K$ staje się niemal nieodróżnialny od standardowego rozkładu normalnego $\mathcal{N}(0, I)$. 
 
 Proces odwrotny (z~ang. \textit{reverse process}) polega na stopniowym przekształcaniu czystego szumu $x_K$ w~próbkę danych $x_0$. W~odróżnieniu od procesu w~przód nie jest on znany, dlatego aproksymuje się go siecią neuronową, nazywaną siecią odszumiającą~\cite{ho2020ddpm}. Sieć $\varepsilon_\psi(x_k, k)$ o~parametrach $\psi$ uczy się przewidywać dodany szum $\varepsilon$ na podstawie zaszumionej próbki $x_k$ i~numeru kroku $k$. Funkcja straty sieci $\varepsilon_\psi$ jest zdefiniowana jako
 \begin{equation}
@@ -282,7 +282,7 @@ W~oryginalnej pracy~\cite{chi2023diffusionpolicy} zaproponowano dwie architektur
 Wariant splotowy (U-Net 1D) wykorzystuje operację splotu działającą wzdłuż osi czasu sekwencji akcji, a~obserwacje i~numer kroku dyfuzji przekazuje się do sieci przez modulację FiLM~\cite{perez2017film}. Z~kolei wariant oparty na architekturze transformera przetwarza sekwencję akcji jako ciąg tokenów, a~obserwacje dołącza się poprzez mechanizm uwagi (z~ang. \textit{attention}). Według autorów~\cite{chi2023diffusionpolicy} wariant splotowy osiąga dobre wyniki w~większości zadań bez konieczności strojenia hiperparametrów, dlatego w~niniejszej pracy wykorzystano ten wariant. Szczegóły dotyczące implementacji znajdują się w~sekcji~\ref{subsec:dp-config}.
 
 \section{Kinematyka manipulatora}
-Polityki rozważane w~niniejszej pracy generują akcje w~postaci przyrostów pozycji efektora w~przestrzeni kartezjańskiej, natomiast sterowanie robotem odbywa się na poziomie jego przegubów. Przekształcenie akcji w~polecenia dla napędów wymaga zatem rozwiązania zadania kinematyki manipulatora. Wykorzystany manipulator Franka FR3 ma siedem stopni swobody, a~więc jest redundantny, tzn. ma więcej stopni swobody, niż wymaga zadanie pozycjonowania efektora obejmujące jego pozycję i~orientację. W~tym podrozdziale przedstawiono zależności kinematyki prostej, jakobian manipulatora oraz metodę kinematyki odwrotnej wykorzystaną we wspólnym torze sterowania. Omówiono także wybór przestrzeni akcji w~zadaniach manipulacji.
+Polityki rozważane w~niniejszej pracy generują akcje w~postaci przyrostów pozycji efektora w~przestrzeni kartezjańskiej, natomiast sterowanie robotem odbywa się na poziomie jego przegubów. Przekształcenie akcji w~polecenia dla napędów wymaga zatem rozwiązania zadania kinematyki manipulatora. Wykorzystany manipulator Franka~FR3 ma siedem stopni swobody, a~więc jest redundantny, tzn. ma więcej stopni swobody, niż wymaga zadanie pozycjonowania efektora obejmujące jego pozycję i~orientację. W~tym podrozdziale przedstawiono zależności kinematyki prostej, jakobian manipulatora oraz metodę kinematyki odwrotnej wykorzystaną we wspólnym torze sterowania. Omówiono także wybór przestrzeni akcji w~zadaniach manipulacji.
 
 \subsection{Kinematyka prosta i~jakobian}
 %% FK, jakobian geometryczny
@@ -311,7 +311,7 @@ Jakobian manipulatora $J_M(q)$ opisuje lokalną, liniową zależność między r
     \qquad J_M(q) \in \mathbb{R}^{6 \times 7},
     \label{eq:jakobian-manipulatora}
 \end{equation}
-gdzie $\dot{T}$ to prędkość liniowa efektora, a~$\omega$ jego prędkością kątową.  
+gdzie $\dot{T}$ to prędkość liniowa efektora, a~$\omega$ -- jego prędkość kątowa.  
 Jakobian manipulatora można zapisać kolumnami, $J_M(q) = \left[ J_{M1}(q), J_{M2}(q), \dots, J_{M7}(q) \right]$, przy czym kolumna $J_{Mi}(q)$ opisuje prędkość efektora wywołaną ruchem $i$-tego przegubu. Dla przegubu obrotowego ma ona postać~\cite{tchon2018robotyka}
 \begin{equation}
     J_{Mi}(q) =
@@ -375,7 +375,7 @@ Pseudoodwrotność jakobianu można wyrazić za pomocą rozkładu~\eqref{eq:svd}
 \begin{equation}
     \Delta q = J_M^{P\#}(q)\, e(q) = \sum_{i=1}^{6} \frac{1}{\sigma_i}\, v_i\, u_i^T e(q),
     \label{eq:pinv-svd}
-\end{equation} gdzie $u_i$ i~$v_i$ oznaczają $i$-te kolumny macierzy $U$ i~$W$. W~pobliżu konfiguracji osobliwych najmniejsza wartość osobliwa $\sigma_6$ dąży do zera, przez co czynnik $1/\sigma_6$ w~\eqref{eq:pinv-svd} rośnie nieograniczenie, a~wraz z~nim wyznaczane przyrosty położeń przegubów.
+\end{equation} gdzie $u_i$ i~$v_i$ oznaczają $i$-te kolumny macierzy $U$ i~$V$. W~pobliżu konfiguracji osobliwych najmniejsza wartość osobliwa $\sigma_6$ dąży do zera, przez co czynnik $1/\sigma_6$ w~\eqref{eq:pinv-svd} rośnie nieograniczenie, a~wraz z~nim wyznaczane przyrosty położeń przegubów.
 
 
 W~celu wyeliminowania niestabilności występujących w~metodzie pseudoodwrotności w~otoczeniu konfiguracji osobliwych stosuje się metodę tłumionych najmniejszych kwadratów (z~ang. \textit{Damped Least Squares}, DLS)~\cite{wampler1986dls, nakamura1986dls}. Zamiast dążyć do dokładnego rozwiązania układu~\eqref{eq:ik-uklad}, metoda DLS wprowadza kompromis pomiędzy dokładnością odwzorowania zadanej trajektorii a~wielkością generowanych przyrostów współrzędnych przegubowych. Przyrost $\Delta q$ wyznacza się jako minimum funkcji
