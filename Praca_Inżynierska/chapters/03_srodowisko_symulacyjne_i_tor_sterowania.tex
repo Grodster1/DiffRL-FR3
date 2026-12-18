@@ -1,6 +1,6 @@
 \chapter{Środowisko symulacyjne i~tor sterowania}
 \label{chap:third}
-W~niniejszym rozdziale scharakteryzowano elementy wspólne dla wszystkich analizowanych metod: środowisko symulacyjne, scenę wraz z~zadaniem przenoszenia obiektów oraz tor sterowania. Jego zadaniem jest przekształcenie akcji generowanych przez wyuczone polityki w~ruch robota. Zastosowanie wspólnego środowiska i~toru sterowania sprawia, że różnice w~wynikach można przypisać samym metodom uczenia, a~nie odmiennym warunkom ich działania. Schemat działania systemu przedstawiono na rysunku poniżej.
+W~niniejszym rozdziale scharakteryzowano elementy wspólne dla wszystkich analizowanych metod: środowisko symulacyjne, scenę wraz z~zadaniem przenoszenia obiektów oraz tor sterowania. Jego zadaniem jest przekształcenie akcji generowanych przez wyuczone polityki w~ruch robota. Zastosowanie wspólnego środowiska i~toru sterowania sprawia, że różnice w~wynikach można przypisać samym metodom uczenia, a~nie odmiennym warunkom ich działania. Schemat działania systemu przedstawiono na rys.~\ref{fig:system}.
 \begin{figure}[htbp]
     \centering
     \input{utils/control_loop}
@@ -206,7 +206,7 @@ Składowa $g$ jest wartością ciągłą, jednak chwytak wykonuje ją binarnie: 
 \newpage
 \subsection{Przestrzeń obserwacji}
 \label{subsec:obserwacje}
-Obserwacja jest 17-wymiarowym wektorem opisującym stan robota, kostki i~celu. Jej składowe przedstawiono w~tabeli~\ref{tab:obserwacje}. Obserwacja zawiera wyłącznie wielkości stanu, bez danych pochodzących z~kamery, dzięki czemu porównanie metod nie obejmuje zagadnień percepcji wizyjnej. Demonstracje wykorzystywane do uczenia modelu Diffusion Policy gromadzone są za pośrednictwem tego samego środowiska, w~związku z~czym zapisywane obserwacje i~akcje mają identyczną postać jak w~przypadku polityk RL.
+Obserwacja jest 17-wymiarowym wektorem opisującym stan robota, kostki i~celu. Jej składowe przedstawiono w~tab.~\ref{tab:obserwacje}. Obserwacja zawiera wyłącznie wielkości stanu, bez danych pochodzących z~kamery, dzięki czemu porównanie metod nie obejmuje zagadnień percepcji wizyjnej. Demonstracje wykorzystywane do uczenia modelu Diffusion Policy gromadzone są za pośrednictwem tego samego środowiska, w~związku z~czym zapisywane obserwacje i~akcje mają identyczną postać jak w~przypadku polityk RL.
 
 \begin{table}[htbp]
     \centering

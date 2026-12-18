@@ -41,7 +41,7 @@ gdzie współczynnik $\gamma$ określa, w~jakim stopniu agent uwzględnia przysz
 \end{equation}
 Takie sformułowanie celu sprawia, że agent może wybrać akcję o~niższej nagrodzie natychmiastowej, jeżeli prowadzi ona do większego zwrotu w~dalszej perspektywie.
 
-Aby oszacować, jak korzystny jest dany stan lub wybór określonej akcji w~danym stanie, stosuje się funkcje wartości (z~ang. \textit{value functions}). W~RL wyróżnia się dwie główne funkcje wartości.
+Aby oszacować, jak korzystny jest dany stan lub wybór określonej akcji w~danym stanie, stosuje się funkcje wartości (z~ang. \textit{value functions}). W~RL wyróżnia się dwie główne funkcje wartości. W ich definicjach wielkimi literami oznaczono zmienne losowe, a małymi -- ich konkretne wartości.
 \begin{enumerate}
     \item Funkcja wartości stanu (z~ang. \textit{state-value function}) -- określa oczekiwany zwrot począwszy od stanu $s$, gdy agent dalej postępuje zgodnie z~polityką $\pi$
     \begin{equation}
@@ -54,7 +54,6 @@ Aby oszacować, jak korzystny jest dany stan lub wybór określonej akcji w~dany
         \label{eq:action-value-function}
     \end{equation}
 \end{enumerate}
-W~\eqref{eq:state-value-function} i~\eqref{eq:action-value-function} wielkimi literami oznaczono zmienne losowe, a~małymi – ich konkretne wartości.
 
 %% ZMIANY 1 LISTOPAD
 Z~tych definicji wynika zależność

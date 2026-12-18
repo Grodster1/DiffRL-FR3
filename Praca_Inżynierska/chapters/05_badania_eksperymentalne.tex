@@ -19,7 +19,7 @@ Polityki SAC i~PPO działały deterministycznie, wykorzystując wartość oczeki
 \section{Uczenie ze wzmocnieniem}
 \label{sec:wyniki-rl}
 
-W~podrozdziale przedstawiono wyniki ewaluacji polityk generowanych przez algorytmy SAC i~PPO zgodnie z~procedurą opisaną w~rozdziale~\ref{subsec:procedura-rl}. Zestawienie metryk dla poziomów L1 i~L2 zawiera tabela~\ref{tab:wyniki-rl}.
+W~podrozdziale przedstawiono wyniki ewaluacji polityk generowanych przez algorytmy SAC i~PPO zgodnie z~procedurą opisaną w~rozdziale~\ref{subsec:procedura-rl}. Zestawienie metryk dla poziomów L1 i~L2 zawiera tab.~\ref{tab:wyniki-rl}.
 
 \begin{table}[htbp]
     \centering
@@ -53,7 +53,7 @@ Polityka SAC wykonała zadanie w~49 z~50 epizodów na poziomie L1 oraz w~96 ze 1
 
 Polityka PPO po 4~mln kroków nie wykonała zadania w~żadnym z~50 epizodów i~ani razu nie chwyciła kostki. Średni zwrot wynosił $-171{,}7$ przy odchyleniu standardowym 2,4, co wskazuje, że polityka zbiegła do niemal jednakowego zachowania w~każdym epizodzie, nieprowadzącego do kontaktu z~obiektem. Wynik ten dotyczy przyjętej konfiguracji -- domyślnych hiperparametrów i~jednego środowiska symulacyjnego (rozdział~\ref{subsec:ppo-config}) -- i~nie przesądza o~przydatności algorytmu PPO w~tym zadaniu.
 
-Odporność na zaburzenia oceniono, uruchamiając politykę SAC wyuczoną na poziomie L2 bez dodatkowego uczenia w~obu wariantach poziomu L3. Wyniki zestawiono w~tabeli~\ref{tab:wyniki-sac-l3}, w~której w~wariancie \texttt{goal switch} podział na stronę lewą i~prawą odnosi się do celu końcowego, obowiązującego po zamianie.
+Odporność na zaburzenia oceniono, uruchamiając politykę SAC wyuczoną na poziomie L2 bez dodatkowego uczenia w~obu wariantach poziomu L3. Wyniki zestawiono w~tab.~\ref{tab:wyniki-sac-l3}, w~której w~wariancie \texttt{goal switch} podział na stronę lewą i~prawą odnosi się do celu końcowego, obowiązującego po zamianie.
 
 \begin{table}[htbp]
     \centering
@@ -95,7 +95,7 @@ Zestawienie obu wariantów pokazuje, że polityka SAC wyuczona na poziomie L2 do
 \section{Polityka dyfuzyjna}
 \label{sec:wyniki-dp}
 
-W~podrozdziale przedstawiono wyniki ewaluacji modeli Diffusion Policy wytrenowanych na demonstracjach eksperta programowego (tab.~\ref{tab:zbiory-demo}) w~konfiguracji opisanej w~rozdziale~\ref{subsec:dp-config}. Zestawienie metryk dla poziomów L1 i~L2 zawiera tabela~\ref{tab:wyniki-dp}.
+W~podrozdziale przedstawiono wyniki ewaluacji modeli Diffusion Policy wytrenowanych na demonstracjach eksperta programowego (tab.~\ref{tab:zbiory-demo}) w~konfiguracji opisanej w~rozdziale~\ref{subsec:dp-config}. Zestawienie metryk dla poziomów L1 i~L2 zawiera tab.~\ref{tab:wyniki-dp}.
 
 \begin{table}[htbp]
     \centering
@@ -129,7 +129,7 @@ Model Diffusion Policy osiągnął skuteczność 96\% na poziomie L1 i~90\% na p
 
 Mediana wartości skutecznej zrywu wyniosła \SI{246}{rad/s^3} na poziomie L1 i~\SI{255}{rad/s^3} na poziomie L2, a~mediana średniej zmiany kolejnych akcji odpowiednio 0,10 i~0,15. Zryw jest niemal taki sam na obu poziomach, natomiast zmiana kolejnych akcji jest na poziomie L2 nieco większa. Mimo to ruch manipulatora pozostał równie płynny. Mediana liczby kroków potrzebnych do wykonania zadania jest praktycznie identyczna na obu poziomach trudności -- 111 kroków dla L1 oraz 112,5 kroku dla L2. Długość ścieżki TCP jest również podobna (\SI{1,29}{m} dla L1 i~\SI{1,34}{m} dla L2). Zbliżone wartości obu metryk wskazują, że losowe położenie startowe kostki i~wybór stołu docelowego nie wydłużyły ani czasu wykonania zadania, ani pokonywanej trasy.
 
-Na poziomie L3 oceniono dwa modele Diffusion Policy. Pierwszy z~nich, wytrenowany na demonstracjach poziomu L2, oceniano bez dodatkowego uczenia, analogicznie do polityki SAC. Drugi wytrenowano na zbiorze uzupełnionym o~demonstracje z~zaburzeniami (tab.~\ref{tab:zbiory-demo}), co pozwala ocenić, w~jakim stopniu obecność reakcji na zaburzenia w~danych poprawia odporność polityki. Wyniki obu modeli zestawiono w~tabeli~\ref{tab:wyniki-dp-l3}, a~jako odniesienie podano wyniki modelu wytrenowanego na poziomie L2 w~scenariuszach bez zaburzeń.
+Na poziomie L3 oceniono dwa modele Diffusion Policy. Pierwszy z~nich, wytrenowany na demonstracjach poziomu L2, oceniano bez dodatkowego uczenia, analogicznie do polityki SAC. Drugi wytrenowano na zbiorze uzupełnionym o~demonstracje z~zaburzeniami (tab.~\ref{tab:zbiory-demo}), co pozwala ocenić, w~jakim stopniu obecność reakcji na zaburzenia w~danych poprawia odporność polityki. Wyniki obu modeli zestawiono w~tab.~\ref{tab:wyniki-dp-l3}, a~jako odniesienie podano wyniki modelu wytrenowanego na poziomie L2 w~scenariuszach bez zaburzeń.
 \begin{table}[htbp]
     \centering
     \stepcounter{footnote}
@@ -176,7 +176,7 @@ Zaburzenia wydłużały wykonanie zadania względem wariantu bez zaburzeń (112,
 
 \newpage
 \section{Porównanie metod}
-W~podrozdziale porównano polityki SAC i~Diffusion Policy według kryteriów przedstawionych na początku rozdziału. Na poziomie L3 zestawiono polityki wytrenowane na poziomie L2 i~ocenione bez dodatkowego uczenia, ponieważ algorytm SAC nie był uczony na scenariuszach z~zaburzeniami. Pominięto algorytm PPO, który nie wykonał zadania w~żadnym epizodzie (rozdział~\ref{sec:wyniki-rl}), przez co nie można było wyznaczyć dla niego metryk precyzji ani jakości ruchu. Zestawienie wyników zawiera tabela~\ref{tab:porownanie}.
+W~podrozdziale porównano polityki SAC i~Diffusion Policy według kryteriów przedstawionych na początku rozdziału. Na poziomie L3 zestawiono polityki wytrenowane na poziomie L2 i~ocenione bez dodatkowego uczenia, ponieważ algorytm SAC nie był uczony na scenariuszach z~zaburzeniami. Pominięto algorytm PPO, który nie wykonał zadania w~żadnym epizodzie (rozdział~\ref{sec:wyniki-rl}), przez co nie można było wyznaczyć dla niego metryk precyzji ani jakości ruchu. Zestawienie wyników zawiera tab.~\ref{tab:porownanie}.
 
 \begin{table}[htbp]
     \centering
@@ -224,7 +224,7 @@ Ruch manipulatora sterowanego przez Diffusion Policy był wyraźnie płynniejszy
 
 Liczba kroków od wystąpienia zaburzenia do sukcesu była dla Diffusion Policy większa niż dla SAC (109 i~94 kroki w~wariantach \texttt{displace} i~\texttt{goal switch}, wobec 61 i~62). Różnica ta odzwierciedla jednak przede wszystkim wolniejsze tempo wykonywania zadania przez Diffusion Policy, a~nie wolniejszą reakcję na zaburzenie. W~porównaniu z~medianą długości udanego epizodu na poziomie L2 zamiana celu wydłużyła epizod o~około 50\% w~przypadku obu metod, a~przesunięcie kostki -- o~8\% dla SAC i~15\% dla Diffusion Policy, przy czym ta ostatnia wartość wyznaczona została jedynie z~15 udanych epizodów. Jeżeli więc polityka poradziła sobie z~zaburzeniem, to koszt w~postaci dodatkowych kroków był dla obu metod zbliżony. O~odporności decydowało zatem nie tempo reakcji, lecz to, czy stan po zaburzeniu mieścił się w~obszarze przestrzeni stanów pokrytym podczas uczenia. Dla SAC obszar ten wyznaczała eksploracja, która objęła sięganie do kostki z~różnych położeń, lecz nie objęła zawracania z~kostką w~trakcie transportu. Dla Diffusion Policy wyznaczały go demonstracje, w~których występowała zmiana stołu docelowego nad stołem głównym, lecz nie występowało ponowne podejście do przesuniętej kostki. Potwierdza to wynik modelu uczonego na demonstracjach z~zaburzeniami, którego skuteczność w~wariancie \texttt{displace} wzrosła z~15\% do 68\% (rozdział~\ref{sec:wyniki-dp}). Uzupełnienie danych uczących o~stany spoza rozkładu eksperta jest zresztą podstawą metod takich jak DAgger~\cite{ross2011dagger}. Analogicznym rozwiązaniem dla SAC byłoby uczenie na poziomie L3, którego w~pracy nie przeprowadzono.
 
-Rodzaj kosztu uzyskania polityki zależy od zastosowanej metody: dla SAC jest to liczba kroków interakcji ze środowiskiem podczas treningu, a~dla Diffusion Policy -- liczba demonstracji i~łączna liczba zawartych w~nich kroków. Metoda SAC potrzebowała 600~tys. kroków, aby opanować poziom L1, oraz 1,5~mln kroków, aby opanować poziom L2, co odpowiada odpowiednio \SI{3,7}{h} i~\SI{9,3}{h} treningu. Diffusion Policy została wyuczona na 100 demonstracjach o~łącznej liczbie 10,4~tys. kroków dla poziomu L1 oraz na 250 demonstracjach, w~tym 150 korekcyjnych, o~łącznej liczbie 27,6~tys. kroków dla poziomu L2 (tabela~\ref{tab:zbiory-demo}). Oznacza to, że SAC potrzebował około 55--60 razy więcej kroków, niż zawierały demonstracje w~przypadku Diffusion Policy. Trening Diffusion Policy trwał odpowiednio około \SI{1,7}{h} i~\SI{1,0}{h}. Na poziomie L1 czas ten obejmuje pełny trening (2000 epok), natomiast na poziomie L2 -- trening do punktu kontrolnego o~najniższej wartości funkcji straty na zbiorze walidacyjnym (500 epok), który wybrano do ewaluacji (rozdział~\ref{subsec:dp-config}).
+Rodzaj kosztu uzyskania polityki zależy od zastosowanej metody: dla SAC jest to liczba kroków interakcji ze środowiskiem podczas treningu, a~dla Diffusion Policy -- liczba demonstracji i~łączna liczba zawartych w~nich kroków. Metoda SAC potrzebowała 600~tys. kroków, aby opanować poziom L1, oraz 1,5~mln kroków, aby opanować poziom L2, co odpowiada odpowiednio \SI{3,7}{h} i~\SI{9,3}{h} treningu. Diffusion Policy została wyuczona na 100 demonstracjach o~łącznej liczbie 10,4~tys. kroków dla poziomu L1 oraz na 250 demonstracjach, w~tym 150 korekcyjnych, o~łącznej liczbie 27,6~tys. kroków dla poziomu L2 (tab.~\ref{tab:zbiory-demo}). Oznacza to, że SAC potrzebował około 55--60 razy więcej kroków, niż zawierały demonstracje w~przypadku Diffusion Policy. Trening Diffusion Policy trwał odpowiednio około \SI{1,7}{h} i~\SI{1,0}{h}. Na poziomie L1 czas ten obejmuje pełny trening (2000 epok), natomiast na poziomie L2 -- trening do punktu kontrolnego o~najniższej wartości funkcji straty na zbiorze walidacyjnym (500 epok), który wybrano do ewaluacji (rozdział~\ref{subsec:dp-config}).
 
 Czasy treningu obu metod nie są jednak bezpośrednio porównywalne. Trening SAC wymaga interakcji z~symulatorem w~każdym kroku, a~ponieważ korzystano z~jednej instancji Gazebo, jego czas ograniczała szybkość symulacji, a~nie obliczenia związane z~aktualizacją sieci neuronowych (rozdział~\ref{subsec:procedura-rl}). Przy kroku \SI{0,05}{s} i~współczynniku czasu rzeczywistego około 2,2 budżet 600~tys. kroków odpowiada około \SI{3,8}{h} symulacji, co jest zbliżone do zmierzonego czasu treningu. Diffusion Policy uczona jest natomiast offline, na zapisanym zbiorze demonstracji, bez udziału symulatora. Symulator wykorzystano jedynie do zebrania demonstracji, które trwało \SI{4,3}{min} dla poziomu L1 i~\SI{10,9}{min} dla poziomu L2, a~więc było pomijalne w~porównaniu z~czasem treningu.
 
